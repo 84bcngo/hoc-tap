@@ -327,7 +327,7 @@ mark.kwm{background:#ffe066;color:inherit;border-radius:4px;padding:0 3px;font-w
    Ghi thao tac cua con: con-ghi/YYYY-MM-DD.json  {events:[...]}
    Ma truy cap chi luu tren may nay (localStorage).
    ===================================================================== */
-const CFG_KEY = 'goc-hoc-tap-cfg', QUEUE_KEY = 'goc-hoc-tap-queue', CACHE_KEY = 'goc-hoc-tap-cache';
+const CFG_KEY = 'goc-hoc-tap-cfg', QUEUE_KEY = 'goc-hoc-tap-queue', CACHE_KEY = 'goc-hoc-tap-cache', SENT_KEY = 'goc-hoc-tap-sent';
 const ls = {
   get(k, d){ try{ const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); }catch(e){ return d; } },
   set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
@@ -366,6 +366,7 @@ const S = {
   common: null,
   remote: {},             // file day -> {sha, events}
   queue: ls.get(QUEUE_KEY, []),   // su kien chua gui
+  sent: ls.get(SENT_KEY, {}),     // ba 30/11: su kien DA gui nhung chua thay trong ban tai ve (GitHub co the tra ban cu vai giay–phut) -> van hien
   loaded: false, loadErr: '', syncState: 'ok', lastSync: '',
   ans: {}, quizzes: {}, grades: {}, qOpen: null, qMode: '', qConfirm: false, kt: {}, kOpen: null, kConfirm: false, kRedo: false,
   ba: {}, bsha: {}, chatDraft: '', chatSeen: ls.get('goc-hoc-tap-chat-seen', ''),
@@ -411,6 +412,7 @@ async function loadAll(){
   const from = addDays(T, -30);
   await Promise.all(cg.filter(f => /^\d{4}-\d{2}-\d{2}\.json$/.test(f.name) && f.name.slice(0, 10) >= from && (!S.remote[f.name.slice(0, 10)] || S.remote[f.name.slice(0, 10)].sha !== f.sha)).map(async f => {
     const g = await getJSON('con-ghi/' + f.name); S.remote[f.name.slice(0, 10)] = {sha: g.sha, events: (g.obj && g.obj.events) || []}; }));
+  sentPrune();
   S.loaded = true; S.loadErr = ''; S.lastSync = hm(new Date()); saveCache();
 }
 async function refresh(quiet){
@@ -422,6 +424,12 @@ async function refresh(quiet){
 
 /* ============ GHI THAO TAC (co hang doi khi mat mang) ============ */
 const rid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+// Su kien da gui: giu den khi thay trong ban tai ve (hoac qua 3 ngay) – tranh "bien mat" khi doc phai ban cu (cache GitHub, tai chong len luc dang ghi)
+function sentPrune(){
+  const have = new Set(Object.values(S.remote).flatMap(f => f.events.map(e => e.id))), old = new Date(Date.now() - 3 * 864e5).toISOString();
+  Object.keys(S.sent).forEach(id => { if (have.has(id) || String(S.sent[id].at) < old) delete S.sent[id]; });
+  ls.set(SENT_KEY, S.sent);
+}
 function addEvent(ev){
   const e = {id: rid(), at: new Date().toISOString(), day: today(), ...ev};
   S.queue.push(e); ls.set(QUEUE_KEY, S.queue); render(); flushSoon(); return e;
@@ -435,7 +443,8 @@ async function flush(){
     const byDay = {}; S.queue.forEach(e => (byDay[e.day] = byDay[e.day] || []).push(e));
     try{
       for (const [day, evs] of Object.entries(byDay)){
-        for (let tries = 0; tries < 4; tries++){
+        for (let tries = 0; ; tries++){
+          if (tries >= 4){ const e = new Error('GitHub 409 (ghi trùng 4 lần)'); e.status = 409; throw e; }   // van giu trong hang doi, thu lai sau
           const g = await getJSON('con-ghi/' + day + '.json');
           const cur = (g.obj && g.obj.events) || [], ids = new Set(cur.map(x => x.id));
           const merged = cur.concat(evs.filter(x => !ids.has(x.id)));
@@ -443,26 +452,34 @@ async function flush(){
             const r = await api('con-ghi/' + day + '.json', {method: 'PUT', body: {message: `App con: ${evs.length} thao tác ${day}`, content: b64(JSON.stringify({events: merged}, null, 1)), ...(g.sha ? {sha: g.sha} : {})}});
             S.remote[day] = {sha: r.content.sha, events: merged};
             const sent = new Set(evs.map(x => x.id)); S.queue = S.queue.filter(x => !sent.has(x.id)); ls.set(QUEUE_KEY, S.queue);
+            evs.forEach(x => S.sent[x.id] = x); ls.set(SENT_KEY, S.sent);
             break;
           }catch(e){ if (e.status === 409 || e.status === 422) continue; throw e; }
         }
       }
       S.syncState = 'ok'; S.lastSync = hm(new Date()); saveCache();
-    }catch(e){ S.syncState = 'err'; setTimeout(flushSoon, 30000); }
+      flushing = null; if (S.queue.length) flushSoon();   // thao tac moi trong luc dang gui -> gui tiep
+    }catch(e){ S.syncState = 'err'; flushing = null; clearTimeout(flushT); flushT = setTimeout(() => flush().then(render), 30000); }
     flushing = null;
   })();
   return flushing;
 }
 const allEvents = () => { const seen = new Set(), out = [];
   Object.values(S.remote).forEach(f => f.events.forEach(e => { if (!seen.has(e.id)){ seen.add(e.id); out.push(e); } }));
+  Object.values(S.sent).forEach(e => { if (!seen.has(e.id)){ seen.add(e.id); out.push(e); } });
   S.queue.forEach(e => { if (!seen.has(e.id)){ seen.add(e.id); out.push({...e, _pending: true}); } });
   return out.sort((a, b) => String(a.at).localeCompare(String(b.at))); };
 
 /* ============ TINH TRANG NHIEM VU ============ */
 const PLAN2MARK = {done: 'ok', review: 'unsure', help: 'no'};
+// Ba 30/11: bai tu dong (id v:...) khi con thao tac -> app ba tao task that id MOI, ghi fromV = id cu (co the nhieu lan: fromIds).
+// Moi cho noi thao tac cua con voi nhiem vu phai nhan ca id cu, neu khong ket qua / dau / nhap cua con "bien mat".
+const taskIds = t => [...new Set([t.id, t.fromV, ...(t.fromIds || [])].filter(Boolean))];
+const isOfTask = (e, t) => !!e.taskId && taskIds(t).includes(e.taskId);
+const findTask = (ts, id) => ts.find(x => x.id === id) || ts.find(x => taskIds(x).includes(id)) || null;
 // Dau cua 1 nhiem vu: thao tac moi nhat cua con (neu ba chua xem lai sau do), nguoc lai la trang thai ba ghi
 function markOf(t, evs){
-  const mine = evs.filter(e => e.type === 'mark' && e.taskId === t.id), last = mine[mine.length - 1];
+  const mine = evs.filter(e => e.type === 'mark' && isOfTask(e, t)), last = mine[mine.length - 1];
   const planMark = PLAN2MARK[t.status] || '';
   if (last && (!t.kidAt || last.at > t.kidAt)) return {mark: last.mark || '', at: last.at, by: 'con', pending: !!last._pending};
   if (planMark && t.kidMark !== planMark) return {mark: planMark, by: 'ba'};
@@ -638,8 +655,8 @@ function submitQuiz(force){
     if (p.text){ texts.push({qid: q.id, label: q.label, prompt: q.prompt, text: String(D.a[q.id] || '').trim(), hits: p.hits, need: p.need, model: sec.model[q.id]}); return; }
     if (!p.ok){ wrong.push(q.id); detail.push({qid: q.id, label: q.label, got: p.got, max: p.max, yours: show(q, D.a[q.id]), right: right(q), why: sec.why[q.id] || ''}); } });
   const mins = Math.max(1, Math.round((Date.now() - (D.start || Date.now())) / 60000));
-  const p = S.plans[o.day], t = planTasks(p).find(x => x.id === o.taskId);
-  const ev = addEvent({type: 'quiz', quizId: qz.id, taskId: o.taskId, planDay: o.day, subject: qz.subject, title: qz.title, attempt: quizAttempts(qz.id).length + 1,
+  const p = S.plans[o.day], t = findTask(planTasks(p), o.taskId);
+  const ev = addEvent({type: 'quiz', quizId: qz.id, taskId: t ? t.id : o.taskId, planDay: o.day, subject: qz.subject, title: qz.title, attempt: quizAttempts(qz.id).length + 1,
     got: R.got, max: R.max, textN: R.textN, wrong, detail, texts, min: mins, answers: D.a});
   // tu danh dau nhiem vu theo ket qua trac nghiem: >= 80% xong du · >= 50% chua chac · con lai chua lam duoc
   if (t){ const r = R.max ? R.got / R.max : 1, mark = r >= 0.8 ? 'ok' : r >= 0.5 ? 'unsure' : 'no';
@@ -689,14 +706,17 @@ function ktScope(t, kt){
   return items.length ? items : kt.items;
 }
 const ktParts = items => items.flatMap(it => it.parts);
-const ktRuns = t => allEvents().filter(e => e.type === 'check' && e.taskId === t.id);
+const ktRuns = t => allEvents().filter(e => e.type === 'check' && isOfTask(e, t));
 const ktKey = t => 'goc-kt-' + t.id;
-function ktDraft(t){ if (!S.ans[ktKey(t)]) S.ans[ktKey(t)] = ls.get(ktKey(t), null) || {a: {}, order: {}, start: Date.now()}; return S.ans[ktKey(t)]; }
+// nhap chua nop: luu theo id hien tai; chua co thi lay nhap luu theo id cu (truoc khi app ba doi id) roi chuyen sang id moi
+function ktDraftPeek(t){ if (S.ans[ktKey(t)]) return S.ans[ktKey(t)]; for (const id of taskIds(t)){ const D = S.ans['goc-kt-' + id] || ls.get('goc-kt-' + id, null); if (D) return D; } return null; }
+function ktDraft(t){ if (!S.ans[ktKey(t)]){ S.ans[ktKey(t)] = ktDraftPeek(t) || {a: {}, order: {}, start: Date.now()}; ls.set(ktKey(t), S.ans[ktKey(t)]); } return S.ans[ktKey(t)]; }
+const ktDraftDel = t => taskIds(t).forEach(id => { delete S.ans['goc-kt-' + id]; try{ localStorage.removeItem('goc-kt-' + id); }catch(e){} });
 const ktSave = t => ls.set(ktKey(t), S.ans[ktKey(t)]);
 function ktOrder(D, p){ if (p.fixed) return p.opts.map((_, i) => i); if (!D.order[p.id]){ const o = p.opts.map((_, i) => i); for (let i = o.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [o[i], o[j]] = [o[j], o[i]]; } D.order[p.id] = o; } return D.order[p.id]; }
 // Ket qua tong hop cac luot: {pid: {r1, r2, fin}} r = 'ok' | 'wrong' | 'skip' | 'self'
 function ktState(t){
-  const runs = ktRuns(t), r1 = runs.find(e => e.attempt === 1), r2 = r1 && runs.find(e => e.attempt === 2 && e.run === r1.id);
+  const runs = ktRuns(t), r1 = runs.filter(e => e.attempt === 1).pop(), r2 = r1 && runs.find(e => e.attempt === 2 && e.run === r1.id);   // nhieu luot 1 (vd lam lai tren id moi) -> lay luot moi nhat
   const st = {}; if (r1) Object.entries(r1.res || {}).forEach(([k, v]) => st[k] = {r1: v, fin: v});
   if (r2) Object.entries(r2.res || {}).forEach(([k, v]) => { st[k] = {...(st[k] || {}), r2: v, fin: v}; });
   return {r1, r2, st, wrong1: r1 ? Object.keys(r1.res || {}).filter(k => r1.res[k].r === 'wrong') : []};
@@ -705,14 +725,14 @@ const ktReveal = r1 => !!(r1 && S.grades[r1.id] && S.grades[r1.id].reveal);
 function ktBtnHTML(t, day){
   const kt = ktOf(t); if (!kt) return '';
   const parts = ktParts(ktScope(t, kt)), K = ktState(t);
-  if (!K.r1){ const D = S.ans[ktKey(t)] || ls.get(ktKey(t), null), n = D ? Object.keys(D.a).filter(k => parts.some(p => p.id === k)).length : 0;
+  if (!K.r1){ const D = ktDraftPeek(t), n = D ? Object.keys(D.a).filter(k => parts.some(p => p.id === k)).length : 0;
     return `<div class="ktbtn"><button class="btn ${n ? 'line' : 'hi'}" data-act="ktOpen" data-id="${esc(t.id)}" data-day="${day}">✔ Kiểm tra kết quả</button><span class="small muted">${n ? `đã chọn ${n}/${parts.length} ý · chưa nộp` : `${parts.length} ý · làm vào vở xong thì chọn kết quả`}</span></div>`; }
   const fin = Object.values(K.st).map(x => x.fin.r), ok = fin.filter(r => r === 'ok').length, bad = fin.filter(r => r === 'wrong').length, wait = fin.filter(r => r === 'skip' || r === 'self').length;
   const redo = !K.r2 && K.wrong1.length;
   return `<div class="ktbtn"><button class="btn line" data-act="ktOpen" data-id="${esc(t.id)}" data-day="${day}">${redo ? '🔁 Làm lại ' + K.wrong1.length + ' ý sai' : '📊 Xem kết quả kiểm tra'}</button>
     <span class="small"><b style="color:var(--ok)">${ok} đúng</b>${bad ? ` · <b style="color:var(--no)">${bad} sai</b>` : ''}${wait ? ` · <b style="color:var(--mid)">${wait} chờ ba</b>` : ''}${ktReveal(K.r1) ? ' · ba đã mở đáp án' : ''}</span></div>`;
 }
-function ktTask(){ const o = S.kOpen; if (!o) return null; return planTasks(S.plans[o.day]).find(x => x.id === o.id) || null; }
+function ktTask(){ const o = S.kOpen; if (!o) return null; const t = findTask(planTasks(S.plans[o.day]), o.id); if (t && t.id !== o.id) o.id = t.id; return t; }
 function viewCheck(){
   const t = ktTask(), kt = t && ktOf(t);
   if (!kt) return `<div class="panel" style="margin-top:20px"><p>Không tìm thấy bài kiểm tra.</p><button class="btn" data-tab="home">Về Hôm nay</button></div>`;
@@ -780,7 +800,7 @@ function ktSubmit(force){
   // tat ca dung -> tu danh dau "xong du"
   const all = attempt === 1 ? vals : Object.values({...K.r1.res, ...res});
   if (all.every(x => x.r === 'ok') && markOf(t, allEvents()).mark !== 'ok') addEvent({type: 'mark', taskId: t.id, mark: 'ok', planDay: S.kOpen.day, subject: t.subject, text: t.text, snap: t.snap, auto: 'quiz'});
-  if (attempt === 2 || all.every(x => x.r === 'ok')){ delete S.ans[ktKey(t)]; try{ localStorage.removeItem(ktKey(t)); }catch(e){} }
+  if (attempt === 2 || all.every(x => x.r === 'ok')) ktDraftDel(t);
   S.kRedo = false; render(); window.scrollTo(0, 0);
   if (all.every(x => x.r === 'ok')) celebrate();
 }
@@ -956,7 +976,7 @@ function planHTML(p, day, evs){
 }
 const todo = t => { const n = String((t.snap && t.snap.note) || '').split('||')[0].trim(); return /^Việc cần làm:/.test(n) ? n : ''; };
 function taskHTML(t, g, evs, day){
-  const m = markOf(t, evs), autoM = [...evs].reverse().find(e => e.type === 'mark' && e.taskId === t.id);
+  const m = markOf(t, evs), autoM = [...evs].reverse().find(e => e.type === 'mark' && isOfTask(e, t));
   const who = m.mark ? (m.by === 'ba' ? 'Ba đã xem và đổi dấu' : m.at ? (autoM && autoM.auto === 'quiz' && autoM.at === m.at ? 'Máy chấm và đánh dấu lúc ' : 'Con đánh dấu lúc ') + hm(m.at) + (m.pending ? ' · chờ gửi' : '') : '') : '';
   return `<div class="task ${m.mark ? 'm-' + m.mark : ''}">
     <div class="txt"><span class="src">${esc(t.src)}</span><span class="body">${esc(t.text)}</span>${t.tag ? `<span class="debt">${esc(t.tag)}</span>` : ''}${t.fromKid ? ' <span class="src">con nhập</span>' : ''}${todo(t) ? `<div class="when" style="color:var(--ink)">📌 ${esc(todo(t))}</div>` : ''}
@@ -1121,7 +1141,7 @@ app.addEventListener('click', async e => {
     case 'qAgain': { S.ans[S.qOpen.id] = {a: {}, start: Date.now(), locked: []}; saveDraft(S.qOpen.id); S.qMode = 'do'; render(); window.scrollTo(0, 0); break; }
     case 'view': S.view = d.v; render(); break;
     case 'mark': {
-      const p = S.plans[d.day], t = planTasks(p).find(x => x.id === d.id); if (!t) return;
+      const p = S.plans[d.day], t = findTask(planTasks(p), d.id); if (!t) return;
       const cur = markOf(t, allEvents()).mark, mark = cur === d.v ? '' : d.v;
       addEvent({type: 'mark', taskId: t.id, mark, planDay: d.day, subject: t.subject, text: t.text, snap: t.snap});
       if (mark){ const st = dayStats(d.day, allEvents()); if (st.total && st.done === st.total){ celebrate(); toast('Xong hết nhiệm vụ! Nhớ soạn cặp và tự dò lại nhé 🎉'); } else toast(MARKS[mark].n + ' · ' + hm(new Date())); }
@@ -1138,11 +1158,14 @@ app.addEventListener('click', async e => {
     case 'saveProg': {
       let n = 0;
       const miss = [];
-      Object.entries(S.prog).forEach(([sj, v]) => { const mode = v.mode || 'new';
-        const ks = Array.from({length: LESSON_MAX}, (_, i) => i ? 'lesson' + (i + 1) : 'lesson');
-        if (ks.some(k => v[k] !== undefined)){ const d0 = [...allEvents()].reverse().find(e => e.type === 'progress' && e.subject === sj && e.day === today()) || {}; const o = String(d0.lesson || '').split(/\s*,\s*/); v.lesson = [...new Set(ks.map((k, i) => String(v[k] ?? o[i] ?? '').trim()).filter(Boolean))].join(', '); }
-        if (mode === 'new' && !String(v.lesson || '').trim()){ if (v.mode || v.pages || v.part) miss.push(sj); return; }
-        addEvent({type: 'progress', subject: sj, mode, lesson: mode === 'new' ? String(v.lesson).trim() : '', pages: mode === 'new' ? String(v.pages || '').trim() : '', part: String(v.part || '').trim()}); n++; });
+      Object.entries(S.prog).forEach(([sj, v]) => {
+        // Ba 30/11: o nao con khong sua thi lay gia tri da gui hom nay (dung nhu dang hien tren man hinh) – truoc day sua rieng Trang thi bi bao thieu so bai, sua rieng bai thi Trang bi gui rong
+        const d0 = [...allEvents()].reverse().find(e => e.type === 'progress' && e.subject === sj && e.day === today()) || {}, mode = v.mode || d0.mode || 'new';
+        const ks = Array.from({length: LESSON_MAX}, (_, i) => i ? 'lesson' + (i + 1) : 'lesson'), o = d0.mode !== 'off' ? String(d0.lesson || '').split(/\s*,\s*/) : [];
+        v.lesson = [...new Set(ks.map((k, i) => String(v[k] ?? o[i] ?? '').trim()).filter(Boolean))].join(', ');
+        const pages = v.pages ?? d0.pages ?? '', part = v.part ?? d0.part ?? '';
+        if (mode === 'new' && !v.lesson){ if (v.mode || v.pages || v.part) miss.push(sj); return; }
+        addEvent({type: 'progress', subject: sj, mode, lesson: mode === 'new' ? v.lesson : '', pages: mode === 'new' ? String(pages).trim() : '', part: String(part).trim()}); n++; });
       if (miss.length){ toast('Con ghi số bài cho ' + miss.join(', ') + ' (hoặc chọn tình huống khác)'); if (!n) return; }
       if (!n){ toast('Con chọn tình huống hoặc ghi số bài trước nhé'); return; } S.prog = {}; toast('Đã gửi bài đã học ' + n + ' môn cho ba'); break; }
     case 'newTask': {

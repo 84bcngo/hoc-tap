@@ -1297,7 +1297,7 @@ function childMessage0(day){
     const tm0 = (blk[0]||'').match(/⏱\s*([\d:]+)–([\d:]+)\s*\(~(\d+) phút\)/);
     return {no: i+1, subject: gr.sj, title: (blk[0]||'').replace(/\s*⏱.*$/, '').replace(/^\S+\s/, ''), exam: !!gr.exam, hot: !!gr.hot, start: tm0 ? tm0[1] : '', end: tm0 ? tm0[2] : '', min: tm0 ? +tm0[3] : 0,
       hints: blk.filter(x => /^\s+– (Cách ôn|Làm bài|Hình học|Số học)/.test(x)).map(x => x.replace(/^\s+–\s*/, '')),
-      tasks: gr.tasks.map(t => ({id: t.id, src: SRC[t.source]||'Vở', text: u(t.content), tag: msgPlain(tagOf(t)).replace(/[()]/g, '').trim(), status: t.status||'todo', doneAt: t.doneAt||'', kidMark: t.kidMark||'', kidAt: t.kidAt||'', fromKid: !!t.fromKid, snap: spSnap(t)}))}; });
+      tasks: gr.tasks.map(t => ({id: t.id, src: SRC[t.source]||'Vở', text: u(t.content), tag: msgPlain(tagOf(t)).replace(/[()]/g, '').trim(), status: t.status||'todo', doneAt: t.doneAt||'', kidMark: t.kidMark||'', kidAt: t.kidAt||'', fromKid: !!t.fromKid, ...(t.fromV ? {fromV: t.fromV} : {}), snap: spSnap(t)}))}; });
   const later = deferred.map(t => ({t, doDay: workDay(t.due)})).concat(notYet.map(t => ({t, doDay: t.due ? workDay(t.due) : workDay(nextLesson(t.subject, day))}))).concat(laterDebts);
   const SHOW_DEADLINE = false;   // tam an muc Ghi vao lich Deadline (ba se bao khi mo lai)
   if (SHOW_DEADLINE && later.length){
@@ -2255,7 +2255,8 @@ app.addEventListener('click', async e => {
       if (d.id.startsWith('v:')){
         const vt = defaultSBT(S.cur).find(x=>x.id===d.id); if (!vt) break;
         const {id, virtual, ...rest} = vt;
-        try{ await addTask({...rest, ...patch}); }catch(x){ fail(x); } break;
+        const ex = S.tasks.find(x => x.fromV === d.id); if (ex){ try{ await updTask(ex.id, patch); }catch(x){ fail(x); } break; }
+        try{ await addTask({...rest, ...patch, fromV: d.id}); }catch(x){ fail(x); } break;   // ba 30/11: giu fromV de app con con thay ket qua / dau da lam tren id cu
       }
       const t = S.tasks.find(x=>x.id===d.id); if (!t) break;
       try{ await updTask(d.id, patch); }catch(x){ fail(x); } break; }
@@ -2683,6 +2684,7 @@ const GH = (() => {
         break;
       }
     }
+    if (pend[col].size && !timers['r' + col]) timers['r' + col] = setTimeout(() => { delete timers['r' + col]; scheduleSave(col); }, 15000);   // ba 30/11: 4 lan trung lien tiep -> thu lai, khong bo dong chua luu
     st.dirty = COLS.some(c => pend[c].size);
     if (typeof render === 'function') render();
   }
@@ -2802,17 +2804,18 @@ function kidLessons(){
 }
 const PUB = {last: {}, busy: false, t: 0, day: ''};
 function schedulePublish(ms){ clearTimeout(PUB.t); PUB.t = setTimeout(publishKid, ms == null ? 5000 : ms); }
-async function pubFile(path, obj){
+async function pubFile(path, obj, tries = 0){
   const body = JSON.stringify(obj);
   if (PUB.last[path] && PUB.last[path].body === body) return false;
   let cur = PUB.last[path];
   if (!cur){ const g = await GH.kidGet(path); cur = {sha: g.sha, body: g.obj ? JSON.stringify({...g.obj, generatedAt: undefined}) : ''}; if (cur.body === JSON.stringify({...obj, generatedAt: undefined})){ PUB.last[path] = {sha: g.sha, body}; return false; } }
   try{ const s2 = await GH.kidPut(path, {...obj, generatedAt: new Date().toISOString()}, cur.sha, 'App ba: giao ' + path); PUB.last[path] = {sha: s2, body}; }
-  catch(e){ if (e.status === 409 || e.status === 422){ delete PUB.last[path]; return pubFile(path, obj); } throw e; }
+  catch(e){ if ((e.status === 409 || e.status === 422) && tries < 4){ delete PUB.last[path]; return pubFile(path, obj, tries + 1); } delete PUB.last[path]; throw e; }   // ba 30/11: khong lap vo han khi GitHub bao trung lien tuc
   return true;
 }
 async function publishKid(){
-  if (S.store !== 'gh' || GH.st.status !== 'ok' || PUB.busy) return;
+  if (S.store !== 'gh' || GH.st.status !== 'ok') return;
+  if (PUB.busy){ schedulePublish(2000); return; }   // ba 30/11: dang gui do thi doi roi gui lai, khong bo qua thay doi moi
   if (!(S.tasksLoaded && S.metaLoaded && S.progLoaded && S.keysLoaded && S.sbtLoaded)){ schedulePublish(3000); return; }
   PUB.busy = true; let n = 0;
   try{
@@ -2820,7 +2823,7 @@ async function publishKid(){
     for (const d of days) if (await pubFile('ke-hoach/' + d + '.json', studentPlan(d))) n++;
     if (await pubFile('chung/chung.json', kidCommon())) n++;
     GH.st.pubAt = stamp0(); GH.st.pubErr = '';
-  }catch(e){ GH.st.pubErr = 'Chưa giao được kế hoạch cho con (' + (e.detail || e.message) + ')'; console.error(e); }
+  }catch(e){ GH.st.pubErr = 'Chưa giao được kế hoạch cho con (' + (e.detail || e.message) + ')'; console.error(e); schedulePublish(60000); }
   PUB.busy = false; render();
 }
 const stamp0 = () => { const d = new Date(); return `${d.getHours()}:${String(d.getMinutes()).padStart(2,'0')}`; };
@@ -2835,7 +2838,7 @@ async function ingestKid(){
   try{
     const from = addDays(TODAY, -14);
     const ls = (await GH.kidList('con-ghi')).filter(f => /^\d{4}-\d{2}-\d{2}\.json$/.test(f.name) && f.name.slice(0, 10) >= from);
-    for (const f of ls){ if (KID.sha[f.name] === f.sha) continue; const g = await GH.kidGet('con-ghi/' + f.name); KID.files[f.name] = (g.obj && g.obj.events) || []; KID.sha[f.name] = f.sha; }
+    for (const f of ls){ if (KID.sha[f.name] === f.sha) continue; const g = await GH.kidGet('con-ghi/' + f.name); KID.files[f.name] = (g.obj && g.obj.events) || []; KID.sha[f.name] = g.sha || f.sha; }   // sha cua ban THUC SU doc duoc (ban cu do cache -> lan sau doc lai)
     const cb = (await GH.kidList('cham-bai')).filter(f => /\.json$/.test(f.name));
     for (const f of cb){ const id = f.name.replace(/\.json$/, ''); if (KID.gsha[id] === f.sha) continue; const g = await GH.kidGet('cham-bai/' + f.name); if (g.obj){ KID.grades[id] = g.obj; KID.gsha[id] = g.sha; } }
     KID.events = Object.values(KID.files).flat().sort((a,b) => String(a.at).localeCompare(String(b.at)));
@@ -2902,7 +2905,7 @@ const KT_R = {ok: ['✓', 'var(--ok)'], wrong: ['✗', 'var(--p1)'], skip: ['⏳
 const KT_SELF = {ok: 'Em làm được', unsure: 'Chưa chắc', no: 'Em chưa làm được'};
 function ktRunsOf(t){ return KID.events.filter(e => e.type === 'check' && (e.taskId === t.id || (t.fromV && e.taskId === t.fromV))); }
 function ktLineHTML(t){
-  const runs = ktRunsOf(t), r1 = runs.find(e => e.attempt === 1); if (!r1) return '';
+  const runs = ktRunsOf(t), r1 = runs.filter(e => e.attempt === 1).pop(); if (!r1) return '';   // nhieu luot 1 -> luot moi nhat
   const r2 = runs.find(e => e.attempt === 2 && e.run === r1.id), st = {};
   Object.entries(r1.res || {}).forEach(([k, v]) => st[k] = {r1: v, fin: v}); if (r2) Object.entries(r2.res || {}).forEach(([k, v]) => { st[k] = {...st[k], r2: v, fin: v}; });
   const ks = (r1.scope || Object.keys(st)).filter(k => st[k]), fin = ks.map(k => st[k].fin.r);
@@ -2945,12 +2948,12 @@ function kidGradeSet(evId, patch){
   G.at = new Date().toISOString(); KID.open[evId] = true; render();
   clearTimeout(KID.gT[evId]); KID.gT[evId] = setTimeout(() => kidGradeSave(evId), 1200);
 }
-async function kidGradeSave(evId){
+async function kidGradeSave(evId, tries = 0){
   const path = 'cham-bai/' + evId + '.json';
   try{ if (!KID.gsha[evId]){ const g = await GH.kidGet(path); KID.gsha[evId] = g.sha; }
     const {_sha, ...body} = KID.grades[evId]; KID.gsha[evId] = await GH.kidPut(path, body, KID.gsha[evId], 'App ba: cham bai ' + (body.subject || ''));
     toast('Đã gửi kết quả chấm cho con'); }
-  catch(e){ if (e.status === 409 || e.status === 422){ delete KID.gsha[evId]; return kidGradeSave(evId); } toast('Chưa gửi được kết quả chấm – thử lại'); }
+  catch(e){ if ((e.status === 409 || e.status === 422) && tries < 4){ delete KID.gsha[evId]; return kidGradeSave(evId, tries + 1); } delete KID.gsha[evId]; toast('Chưa gửi được kết quả chấm – thử lại'); }
 }
 function kidPanelHTML(day){
   if (S.store !== 'gh') return '';
@@ -2981,7 +2984,7 @@ document.addEventListener('input', e => { const t = e.target; if (t && t.id && t
 /* ============ TAB HOM NAY (ba 30/10): NHIEM VU DA GIAO + PHIEU DO BAI ============ */
 const MK_LBL = {done: ['✓ Xong', 'var(--ok-soft)', 'var(--ok)'], review: ['◯ Chưa chắc', 'var(--p2-soft)', 'var(--p2)'], help: ['✗ Chưa làm được', 'var(--p1-soft)', 'var(--p1)'], todo: ['Chưa làm', 'var(--p3-soft)', 'var(--p3)']};
 const hhmm = at => { const d = new Date(at); return isNaN(d) ? '' : `${d.getHours()}:${String(d.getMinutes()).padStart(2,'0')}`; };
-function lastQuiz(keyId, taskId){ const q = KID.events.filter(e => e.type === 'quiz' && e.quizId === keyId && (!taskId || !e.taskId || e.taskId === taskId)); return q[q.length - 1]; }
+function lastQuiz(keyId, taskId, fromV){ const q = KID.events.filter(e => e.type === 'quiz' && e.quizId === keyId && (!taskId || !e.taskId || e.taskId === taskId || (fromV && e.taskId === fromV))); return q[q.length - 1]; }
 // Nhiem vu buoi chieu – dung dung ke hoach da giao sang app cua con
 function todayTasksHTML(day){
   let p; try{ p = studentPlan(day); }catch(e){ console.error(e); return ''; }
@@ -2992,7 +2995,7 @@ function todayTasksHTML(day){
     <h2>${esc(p.title.replace(/^📚\s*/, ''))} <span class="small muted" style="font-weight:500">· ${nDone}/${n} xong${tot ? ' · ~' + tot + ' phút' : ''}</span></h2>
     ${p.head.length ? `<p class="small muted" style="margin:4px 0 10px">${p.head.map(esc).join('<br>')}</p>` : ''}
     ${p.groups.length ? p.groups.map(g => `<div class="sjgrp"><h3 class="sjh">${esc(g.subject)}${g.start ? ` <span class="small muted" style="font-weight:500">⏱ ${esc(g.start)}–${esc(g.end)} (~${g.min} phút)</span>` : ''}${g.exam ? ' <span class="chip debt">ÔN KT</span>' : ''}</h3>
-      ${g.tasks.map(t => { const st = MK_LBL[t.status] || MK_LBL.todo, q = t.snap.keyId && !t.snap.noQuiz ? lastQuiz(t.snap.keyId, t.id) : null;
+      ${g.tasks.map(t => { const st = MK_LBL[t.status] || MK_LBL.todo, q = t.snap.keyId && !t.snap.noQuiz ? lastQuiz(t.snap.keyId, t.id, t.fromV) : null;
         const todo = String(t.snap.note || '').split('||')[0].trim();
         return `<div class="trow" style="padding:6px 0 8px 12px;border-left:3px solid ${st[2]};margin:6px 0">
           <div><span class="chip" style="background:${st[1]};color:${st[2]}">${st[0]}${t.kidAt && t.status !== 'todo' ? ' · ' + hhmm(t.kidAt) : ''}</span> <span class="small muted">[${esc(t.src)}]</span> ${esc(t.text)}${t.tag ? ` <b class="small" style="color:var(--p1)">${esc(t.tag)}</b>` : ''}
@@ -3190,7 +3193,7 @@ async function planEditTask(id, field, v){
       const vt = defaultSBT(day).find(x => x.id === id) || orderedPlan(day, true).groups.flatMap(g => g.tasks).find(x => x.id === id); if (!vt) return;
       if ((vt[field] || '') === v) return;
       const {id: _i, virtual, checkDue, ...rest} = vt;
-      await addTask({...rest, exam: false, [field]: v, ...(field === 'planDay' ? {movedFrom: day} : {}), note: ((rest.note || '') + ' || Ba sửa ' + fmt(TODAY) + ' (bài tự động)').trim()});
+      await addTask({...rest, exam: false, [field]: v, fromV: id, ...(field === 'planDay' ? {movedFrom: day} : {}), note: ((rest.note || '') + ' || Ba sửa ' + fmt(TODAY) + ' (bài tự động)').trim()});
       if (field === 'due') await addSkipAuto([autoKey(vt.subject, vt.due, vt.source)]);
     } else {
       const t = S.tasks.find(x => x.id === id); if (!t || (t[field] || '') === v) return;
@@ -3225,7 +3228,7 @@ function taskBoardHTML(day, checkList){
   let n = 0, nDone = 0;
   const row = (t, i) => { const s = spT[t.id] || {snap: {}, status: t.status}; n++; if ((t.status || 'todo') === 'done') nDone++;
     const isV = String(t.id).startsWith('v:'), kst = MK_LBL[t.status] || MK_LBL.todo;
-    const q = s.snap && s.snap.keyId && !s.snap.noQuiz ? lastQuiz(s.snap.keyId, t.id) : null;
+    const q = s.snap && s.snap.keyId && !s.snap.noQuiz ? lastQuiz(s.snap.keyId, t.id, t.fromV) : null;
     const kid = t.kidAt && (t.status || 'todo') !== 'todo' ? `<span class="chip" style="background:${kst[1]};color:${kst[2]}">📱 Con: ${kst[0]} · ${hhmm(t.kidAt)}</span>` : '';
     const del = isV ? '' : S.confirmDel === t.id ? `<button class="btn danger xs" data-act="del" data-id="${esc(t.id)}">Xác nhận xoá</button><button class="btn ghost xs" data-act="cancelDel">Không xoá</button>` : `<button class="btn ghost xs" data-act="askDel" data-id="${esc(t.id)}">🗑 Xoá bài</button>`;
     const ed = `<div class="tedit small">${kid}<label>Giao chiều <input type="date" data-tedit="planDay" data-id="${esc(t.id)}" value="${esc(t.planDay || '')}"></label><label>Hạn nộp <input type="date" data-tedit="due" data-id="${esc(t.id)}" value="${esc(t.due || '')}"></label>${del}${isV ? '<span class="muted">bài tự động – đổi ngày thì app lưu thành bài riêng</span>' : ''}</div>`;
@@ -3259,6 +3262,9 @@ function taskBoardHTML(day, checkList){
     ${hide ? '' : G.missHTML}
   </section>`;
 }
+// Ba 30/11: TODAY tinh 1 lan khi mo app -> de app ba mo qua 0h (gio may) thi tai lai trang (khi khong dang go / khong con thay doi chua luu)
+setInterval(() => { const d = new Date(), now = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+  if (now !== TODAY && !GH.st.dirty && !(typeof editingEl === 'function' && editingEl())) location.reload(); }, 60000);
 
 /* ============ KET NOI ============ */
 async function loadKeys(){
