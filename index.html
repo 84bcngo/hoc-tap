@@ -813,7 +813,31 @@ function viewChat(evs){
 }
 
 /* ============ VE GIAO DIEN ============ */
-let rq = 0; function render(){ if (rq) return; rq = requestAnimationFrame(() => { rq = 0; renderNow(); }); }
+let rq = 0; // Ba 30/11: app tu lam moi (poll, dong ho, chat) khong duoc lam mat con tro khi dang go chu.
+// Lam moi "nen" trong luc dang o o nhap -> hoan lai den khi roi o; lam moi do thao tac -> giu lai o dang go + vi tri con tro.
+const FKEEP = {act: 0, pend: false};
+['pointerdown', 'change', 'submit'].forEach(ev => document.addEventListener(ev, () => { FKEEP.act = Date.now(); }, true));
+document.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === 'Escape') FKEEP.act = Date.now(); }, true);
+document.addEventListener('input', () => { FKEEP.act = Math.max(FKEEP.act, Date.now() - 600); }, true);
+function editingEl(){ const a = document.activeElement; return a && (a.tagName === 'TEXTAREA' || a.isContentEditable || (a.tagName === 'INPUT' && !/^(button|submit|reset|checkbox|radio|range|file|color|image)$/i.test(a.type || ''))) ? a : null; }
+document.addEventListener('focusout', () => setTimeout(() => { if (FKEEP.pend && !editingEl()){ FKEEP.pend = false; render(); } }, 50), true);
+function focusSnap(){
+  const a = editingEl(); if (!a) return null;
+  let sel = a.id ? '#' + CSS.escape(a.id) : a.tagName.toLowerCase() + [...a.attributes].filter(x => /^(name|data-[\w-]+|placeholder)$/.test(x.name)).map(x => `[${x.name}="${CSS.escape(x.value)}"]`).join('');
+  const idx = [...document.querySelectorAll(sel)].indexOf(a);
+  let s = null, e = null; try { s = a.selectionStart; e = a.selectionEnd; } catch (_){}
+  return {sel, idx, s, e, v: a.value};
+}
+function focusBack(f){
+  if (!f || editingEl()) return;
+  const el = [...document.querySelectorAll(f.sel)][Math.max(f.idx, 0)]; if (!el) return;
+  el.focus({preventScroll: true}); try { if (f.s != null) el.setSelectionRange(f.s, f.e); } catch (_){}
+}
+function renderKeep(){
+  if (editingEl() && Date.now() - FKEEP.act > 1500){ FKEEP.pend = true; return; }   // lam moi nen -> doi
+  const f = focusSnap(); renderNow(); focusBack(f);
+}
+function render(){ if (rq) return; rq = requestAnimationFrame(() => { rq = 0; renderKeep(); }); }
 function toast(t){ S.toast = t; render(); clearTimeout(toast.t); toast.t = setTimeout(() => { S.toast = ''; render(); }, 2600); }
 function celebrate(){
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
