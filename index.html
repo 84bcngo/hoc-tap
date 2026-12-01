@@ -218,6 +218,7 @@ mark.kwm{background:#ffe066;color:inherit;border-radius:4px;padding:0 3px;font-w
 .wallet .big{font:800 46px/1 var(--f-disp);color:#6B5200;display:flex;align-items:center;gap:8px}
 .wallet .big small{font:600 15px var(--f-body);color:var(--muted)}
 .wallet .wk{flex:1;min-width:200px}
+.wallet .big + .big{color:#8A5A00}
 .hhgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
 .hh{border:2px solid var(--line);border-radius:var(--r-md);padding:12px 14px;display:grid;grid-template-columns:auto 1fr;gap:2px 10px;align-items:start}
 .hh .em{font-size:30px;line-height:1;grid-row:span 3}
@@ -551,7 +552,10 @@ function badges(evs){
    DUNG CHUNG cho app ba va app con – sua O DAY (hoc-tap-6a14-ba/app/chung/huy-hieu.js) roi chay
    tools/huy-hieu/dong-bo.py (chep vao app con hoc-tap/index.html; app ba lay qua patch_ba.py).
    Dau vao giong nhau o 2 app: ke-hoach/<ngay>.json (plans) + su kien con-ghi (evs) + cau hinh ba (R = chung.rewards).
-   - Moi tuan (T2–CN) con kiem toi da 43 🏅 tu dong (moi loai co gia tri v rieng) + diem kiem tra (R.scores, ba gui) + ba thuong them (R.bonus). 1 🏅 ~ 2.000d.
+   - Moi tuan (T2–CN) con kiem toi da 43 🏅 tu dong (moi loai co gia tri v rieng) + diem kiem tra (R.scores, ba gui) + ba thuong them (R.bonus).
+   - ⭐ Sao (ba 1/12, khong theo mon): diem 10 (muc 1: ca diem 9 = nua sao) -> 15 phut 1, 1 tiet 2, giua ky 3, cuoi ky 4; ba trao them (bonus kind 'star').
+     Phan thuong lon can them sao (bi tru khi doi) / dieu kien phu: weekMin (tuan nay >= n 🏅), streak (🔥 Ben bi n tuan lien).
+   - KHONG hien quy doi ra tien tren app (ba 1/12: tranh 'hoc vi tien').
    - Huy hieu khong het han: so du = tong da kiem – da doi (dang cho ba duyet cung tinh la da tru).
    - Con doi thuong: su kien 'redeem' {rid, name, em, cost}; huy: 'redeemCancel' {ref}. Ba duyet: R.dec[idSuKien] = {st:'ok'|'no'|'cancel', note, at}.
    - App ba chep moi phieu vao R.log[idSuKien] = {rid, name, em, cost, day, at} (giu vinh vien, app con chi tai con-ghi 30 ngay).
@@ -563,7 +567,7 @@ const HH = (() => {
   const add = (s, n) => { const d = pd(s); d.setDate(d.getDate() + n); return iso(d); };
   const dw = s => pd(s).getDay();
   const mondayOf = s => add(s, -((dw(s) + 6) % 7));
-  const START = '2026-11-30', EARLY_H = 17, RATE = 2000;   // ba 1/12: 1 🏅 ~ 2.000d
+  const START = '2026-11-30', EARLY_H = 17;
   // v = so 🏅 moi lan dat (ba 1/12: viec can nhieu ngay / nhieu no luc duoc nhieu hon)
   const RULES = [
     {k: 'tron',  em: '🎯', n: 'Ngày trọn vẹn',   d: 'Trong ngày làm xong (✓/◯) mọi bài phải nộp đến buổi học kế tiếp', max: 6, v: 2},
@@ -585,19 +589,25 @@ const HH = (() => {
     ck:   {n: 'Cuối kỳ',          t: [[10, 15], [9, 10], [8, 6]]},
     cong: {n: 'Điểm cộng',        t: [[0.01, 1]]}
   };
+  // ⭐ sao cho diem 10 (khong phan biet mon); starLevel 1 = diem 9–9,5 duoc nua sao, 2 = chi diem 10 (nang do kho sau nay)
+  const STAR10 = {tx15: 1, tx45: 2, gk: 3, ck: 4};
+  const numV = s => typeof s.value === 'number' ? s.value : parseFloat(String(s.value).replace(',', '.'));
+  const scoreStars = (s, lvl) => { const v = numV(s), b = STAR10[s.type] || 0; if (isNaN(v) || !b) return 0; return v >= 10 ? b : (lvl < 2 && v >= 9 ? b / 2 : 0); };
   const scorePts = s => { const r = SCORE[s.type]; const v = typeof s.value === 'number' ? s.value : parseFloat(String(s.value).replace(',', '.')); if (!r || isNaN(v)) return 0; const x = r.t.find(([m]) => v >= m); return x ? x[1] : 0; };
   // Phan thuong mac dinh (ba sua trong app ba, muc Tuan -> Doi thuong). perWeek: so lan doi toi da moi tuan (0 = khong gioi han)
-  // ba 1/12: gia theo tien that, 1 🏅 ~ 2.000d
+  // stars: ⭐ can (bi tru khi doi); weekMin: tuan nay phai kiem >= n 🏅; streak: can 🔥 Ben bi n tuan lien (tinh ca tuan nay neu da dat)
   const CATALOG = [
-    {id: 'tien10', em: '💵', n: '10.000đ tiền tiêu vặt',          cost: 5,   perWeek: 5},
-    {id: 'tv30',   em: '📺', n: '30 phút xem TV / điện thoại',    cost: 5,   perWeek: 3},
-    {id: 'game30', em: '🎮', n: '30 phút chơi game',              cost: 5,   perWeek: 2},
-    {id: 'khuya',  em: '🌙', n: 'Thức khuya thêm 30 phút (T7/CN)', cost: 5,  perWeek: 1},
-    {id: 'kem',    em: '🍦', n: 'Đi ăn kem / trà sữa (~50.000đ)',  cost: 25,  perWeek: 1},
-    {id: 'sach',   em: '📚', n: 'Chọn 1 cuốn truyện / sách (~100.000đ)', cost: 50, perWeek: 1},
-    {id: 'phim',   em: '🎬', n: 'Vé xem phim (~100.000đ)',         cost: 50,  perWeek: 1},
-    {id: 'qua',    em: '🎁', n: 'Món quà nhỏ tự chọn (~100.000đ)', cost: 50,  perWeek: 1},
-    {id: 'choi',   em: '🎢', n: 'Đi khu vui chơi (~500.000đ)',     cost: 250, perWeek: 0}
+    {id: 'tv30',   em: '📺', n: '30 phút xem TV / điện thoại',     cost: 5,   perWeek: 3},
+    {id: 'game30', em: '🎮', n: '30 phút chơi game',               cost: 5,   perWeek: 2},
+    {id: 'khuya',  em: '🌙', n: 'Thức khuya thêm 30 phút (T7/CN)', cost: 5,   perWeek: 1},
+    {id: 'boi',    em: '🏊', n: 'Đi bơi',                          cost: 20,  perWeek: 1, streak: 2},
+    {id: 'kem',    em: '🍦', n: 'Đi ăn kem / trà sữa',             cost: 25,  perWeek: 1},
+    {id: 'tien',   em: '💵', n: 'Tiền tiêu vặt',                   cost: 35,  perWeek: 1, weekMin: 15},
+    {id: 'sach',   em: '📚', n: 'Chọn 1 cuốn truyện / sách',       cost: 40,  perWeek: 0, stars: 2},
+    {id: 'phim',   em: '🎬', n: 'Đi xem phim',                     cost: 40,  perWeek: 0, stars: 2},
+    {id: 'khoahoc',em: '🔬', n: 'Bộ đồ chơi khoa học / mô hình',   cost: 40,  perWeek: 0, stars: 2},
+    {id: 'qua',    em: '🎁', n: 'Món quà nhỏ tự chọn',             cost: 50,  perWeek: 0, stars: 2},
+    {id: 'choi',   em: '🎢', n: 'Đi khu vui chơi',                 cost: 120, perWeek: 0, stars: 5}
   ];
   const OPEN_DAYS = [6, 0];   // mac dinh: doi thuong vao T7, CN
   const DN = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
@@ -608,9 +618,10 @@ const HH = (() => {
   function conf(R){
     R = R || {};
     const catalog = (Array.isArray(R.catalog) && R.catalog.length ? R.catalog : CATALOG).filter(x => x && x.id && !x.off);
-    const scores = (Array.isArray(R.scores) ? R.scores : []).filter(s => s && s.date >= (R.start || START)).map(s => ({...s, pts: scorePts(s), tn: (SCORE[s.type] || {}).n || s.type}));
+    const starLevel = +R.starLevel || 1;
+    const scores = (Array.isArray(R.scores) ? R.scores : []).filter(s => s && s.date >= (R.start || START)).map(s => ({...s, pts: scorePts(s), stars: scoreStars(s, starLevel), tn: (SCORE[s.type] || {}).n || s.type}));
     const clean = o => Object.fromEntries(Object.entries(o || {}).filter(([, v]) => v));
-    return {start: R.start || START, catalog, bonus: clean(R.bonus), dec: clean(R.dec), weeks: clean(R.weeks), log: clean(R.log), scores, rate: +R.rate || RATE, openDays: Array.isArray(R.openDays) ? R.openDays : OPEN_DAYS};
+    return {start: R.start || START, catalog, bonus: clean(R.bonus), dec: clean(R.dec), weeks: clean(R.weeks), log: clean(R.log), scores, starLevel, openDays: Array.isArray(R.openDays) ? R.openDays : OPEN_DAYS};
   }
   // ---- 1 tuan: tinh tu ke hoach + su kien ----
   function week(mon, plans, evs){
@@ -661,9 +672,10 @@ const HH = (() => {
       const fin = R.weeks[m];
       // ban chot: items = so lan dat, val = 🏅 moi lan luc chot (gia tri doi ve sau khong anh huong tuan da chot)
       const w = fin && fin.items ? {mon: m, items: RULES.map(r => { const g = fin.items[r.k] || 0, val = (fin.val || {})[r.k] || r.v; return {k: r.k, em: r.em, n: r.n, d: r.d, max: r.max, got: g, val, pts: g * val, v: g, why: []}; }), auto: fin.auto, final: true} : week(m, plans, evs);
-      w.bonus = Object.entries(R.bonus).filter(([, b]) => b.week === m).map(([id, b]) => ({id, n: +b.n || 0, why: b.why || '', at: b.at || ''}));
-      w.scores = R.scores.filter(s => mondayOf(s.date) === m && s.pts);   // diem tinh vao tuan lam bai, khong chot (ba nhap muon van cong)
-      w.total = w.auto + w.bonus.reduce((s, b) => s + b.n, 0) + w.scores.reduce((s, x) => s + x.pts, 0);
+      w.bonus = Object.entries(R.bonus).filter(([, b]) => b.week === m).map(([id, b]) => ({id, n: +b.n || 0, kind: b.kind === 'star' ? 'star' : 'pt', why: b.why || '', at: b.at || ''}));
+      w.scores = R.scores.filter(s => mondayOf(s.date) === m && (s.pts || s.stars));   // diem tinh vao tuan lam bai, khong chot (ba nhap muon van cong)
+      w.total = w.auto + w.bonus.filter(b => b.kind === 'pt').reduce((s, b) => s + b.n, 0) + w.scores.reduce((s, x) => s + x.pts, 0);
+      w.stars = w.bonus.filter(b => b.kind === 'star').reduce((s, b) => s + b.n, 0) + w.scores.reduce((s, x) => s + x.stars, 0);
       weeks.push(w);
     }
     const cancel = new Set(evs.filter(e => e.type === 'redeemCancel').map(e => e.ref));
@@ -674,14 +686,26 @@ const HH = (() => {
       return {...e, st, note: dc ? dc.note || '' : '', decAt: dc ? dc.at || '' : ''};
     }).sort((a, b) => String(b.at).localeCompare(String(a.at)));
     const earned = weeks.reduce((s, w) => s + w.total, 0);
-    const spent = redeems.filter(x => ['wait', 'ok'].includes(x.st)).reduce((s, x) => s + (+x.cost || 0), 0);
-    return {R, weeks, cur: weeks[weeks.length - 1] || week(cur, plans, evs), earned, spent, balance: earned - spent, redeems, wait: redeems.filter(x => x.st === 'wait')};
+    const live = redeems.filter(x => ['wait', 'ok'].includes(x.st));
+    const spent = live.reduce((s, x) => s + (+x.cost || 0), 0);
+    const starEarned = weeks.reduce((s, w) => s + w.stars, 0), starSpent = live.reduce((s, x) => s + (+x.stars || 0), 0);
+    // chuoi tuan co 🔥 Ben bi lien nhau, ket thuc o tuan nay (neu da dat) hoac tuan truoc
+    const hasB = w => w && w.items.some(x => x.k === 'benbi' && x.got > 0);
+    let i = weeks.length - 1; if (!hasB(weeks[i])) i--; let streak = 0; while (i >= 0 && hasB(weeks[i])){ streak++; i--; }
+    return {R, weeks, cur: weeks[weeks.length - 1] || week(cur, plans, evs), earned, spent, balance: earned - spent, redeems, wait: redeems.filter(x => x.st === 'wait'),
+      starEarned, starSpent, stars: starEarned - starSpent, streak};
   }
+  const starTxt = n => String(n).replace('.5', ',5');
+  // Dieu kien phu cua 1 phan thuong (de hien tren the)
+  const condTxt = it => [+it.stars ? `⭐ ${starTxt(+it.stars)} sao` : '', +it.weekMin ? `tuần đó kiếm ≥ ${+it.weekMin} 🏅` : '', +it.streak ? `🔥 Bền bỉ ${+it.streak} tuần liền` : ''].filter(Boolean).join(' · ');
   // Con doi duoc khong? -> '' neu duoc, nguoc lai ly do
   function canRedeem(L, item, today){
     const T = today || iso(new Date()), mon = mondayOf(T);
     if (!L.R.openDays.includes(dw(T))) return 'Đổi thưởng vào ' + L.R.openDays.map(w => DN[w]).join(', ');
-    if (L.balance < +item.cost) return `Còn thiếu ${+item.cost - L.balance} huy hiệu`;
+    if (L.balance < +item.cost) return `Còn thiếu ${+item.cost - L.balance} 🏅`;
+    if (+item.stars && L.stars < +item.stars) return `Cần thêm ${starTxt(+item.stars - L.stars)} ⭐ (điểm 10)`;
+    if (+item.weekMin && L.cur.total < +item.weekMin) return `Tuần này cần kiếm ≥ ${+item.weekMin} 🏅 (đang ${L.cur.total})`;
+    if (+item.streak && L.streak < +item.streak) return `Cần 🔥 Bền bỉ ${+item.streak} tuần liền (đang ${L.streak})`;
     if (+item.perWeek){ const n = L.redeems.filter(x => x.rid === item.id && x.day >= mon && ['wait', 'ok'].includes(x.st)).length; if (n >= +item.perWeek) return `Tuần này đã đổi ${n}/${item.perWeek} lần`; }
     return '';
   }
@@ -694,7 +718,7 @@ const HH = (() => {
     }
     return out;
   }
-  return {RULES, AUTO_MAX, SCORE, RATE, scorePts, CATALOG, OPEN_DAYS, START, week, ledger, canRedeem, toFinalize, mondayOf, conf, fmt, add};
+  return {RULES, AUTO_MAX, SCORE, STAR10, scorePts, scoreStars, starTxt, condTxt, CATALOG, OPEN_DAYS, START, week, ledger, canRedeem, toFinalize, mondayOf, conf, fmt, add};
 })();
 /*HH:END*/
 
@@ -1098,7 +1122,7 @@ function viewHome(evs){
   <div class="stats">
     <div class="stat"><span class="em">✅</span><div style="flex:1"><b>${stT.done}/${stT.total}</b><span>Nhiệm vụ hôm nay</span><div class="bar"><i style="width:${pct}%"></i></div></div></div>
     <div class="stat"><span class="em">🔥</span><div><b>${bd.cur}</b><span>Ngày học liên tiếp</span></div></div>
-    <div class="stat" data-tab="award" style="cursor:pointer"><span class="em">🏅</span><div><b>${LG.balance}</b><span>Huy hiệu · tuần này +${LG.cur.total}</span></div></div>
+    <div class="stat" data-tab="award" style="cursor:pointer"><span class="em">🏅</span><div><b>${LG.balance}${LG.stars ? ` <span style="font-size:.75em">⭐ ${HH.starTxt(LG.stars)}</span>` : ''}</b><span>Huy hiệu · tuần này +${LG.cur.total}</span></div></div>
     <div class="stat"><span class="em">${startEv ? '⏱️' : '▶️'}</span><div><b>${startEv ? hm(startEv.at) : '--:--'}</b><span>${startEv ? 'Bắt đầu học lúc' : 'Chưa bấm bắt đầu'}</span></div></div>
   </div>
   <div class="cols">
@@ -1249,30 +1273,30 @@ function viewTkb(){
 /* ---- THANH TICH ---- */
 // ---- huy hieu tuan + doi thuong (ba 1/12) ----
 const hhLedger = evs => HH.ledger(S.plans, evs, S.common && S.common.rewards, today());
-const vnd = (n, R) => (n * ((R && R.rate) || HH.RATE)).toLocaleString('vi-VN') + 'đ';
 const ST_N = {wait: '⏳ Chờ ba duyệt', ok: '✅ Ba đã đồng ý', no: '↩️ Ba chưa đồng ý – đã hoàn huy hiệu', cancel: '↩️ Con đã huỷ – đã hoàn huy hiệu'};
 function hhAwardHTML(evs){
   const T = today(), L = hhLedger(evs), W = L.cur, open = L.R.openDays.includes(dow(T)), last = L.weeks[L.weeks.length - 2];
   const card = x => `<div class="hh ${x.got ? 'on' : ''}"><span class="em">${x.em}</span><div><span class="cnt">${x.pts ? '+' + x.pts + ' 🏅' : x.got + '/' + x.max}</span><b>${esc(x.n)}</b></div><p>${esc(x.d)} · <b>+${x.val} 🏅</b>${x.max > 1 ? '/lần, tối đa ' + x.max + ' lần' : ''}</p>
     <div>${x.max > 1 ? `<div class="dots">${Array.from({length: x.max}, (_, i) => `<i class="${i < x.got ? 'f' : ''}"></i>`).join('')}</div>` : ''}${x.why && x.why.length && (x.got || x.need > 1) ? `<p style="margin-top:3px">${esc(x.why.slice(0, 6).join(' · '))}${x.need > 1 && !x.got ? ` / cần ${x.need}` : ''}</p>` : ''}</div></div>`;
   const rw = it => { const no = HH.canRedeem(L, it, T), pick = S.rPick === it.id;
-    return `<div class="rw ${no ? '' : 'can'}"><span class="em">${esc(it.em || '🎁')}</span><b>${esc(it.n)}</b><span class="cost">🏅 ${+it.cost}</span><span class="small muted" style="margin-top:-4px">≈ ${vnd(+it.cost, L.R)}</span>
+    return `<div class="rw ${no ? '' : 'can'}"><span class="em">${esc(it.em || '🎁')}</span><b>${esc(it.n)}</b><span class="cost">🏅 ${+it.cost}${+it.stars ? ` + ⭐ ${HH.starTxt(+it.stars)}` : ''}</span>${HH.condTxt({...it, stars: 0}) ? `<span class="small" style="margin-top:-4px;font-weight:600">Kèm: ${esc(HH.condTxt({...it, stars: 0}))}</span>` : ''}
       <span class="why">${no ? esc(no) : +it.perWeek ? `Tối đa ${+it.perWeek} lần/tuần` : 'Đổi được'}</span>
       ${pick ? `<div style="display:flex;gap:6px"><button class="btn hi" style="flex:1" data-act="rYes" data-id="${esc(it.id)}">Đổi nhé!</button><button class="btn line" data-act="rNo">Thôi</button></div>`
         : `<button class="btn ${no ? 'line' : 'hi'}" data-act="rPick" data-id="${esc(it.id)}" ${no ? 'disabled' : ''}>Đổi</button>`}</div>`; };
-  return `<div class="wallet"><div class="big">🏅 ${L.balance}<small>huy hiệu đang có<br>≈ ${vnd(L.balance, L.R)}</small></div>
+  return `<div class="wallet"><div class="big">🏅 ${L.balance}<small>huy hiệu<br>đang có</small></div><div class="big">⭐ ${HH.starTxt(L.stars)}<small>sao<br>điểm 10</small></div>
       <div class="wk"><b>Tuần này: +${W.total} 🏅</b> <span class="small muted">(việc hằng ngày tối đa ${HH.AUTO_MAX} + điểm kiểm tra + ba thưởng)</span>
         <div class="bar"><i style="width:${Math.min(100, Math.round(W.auto * 100 / HH.AUTO_MAX))}%"></i></div>
-        <div class="small muted" style="margin-top:4px">${last ? `Tuần trước: ${last.total} · ` : ''}Đã kiếm ${L.earned} · đã đổi ${L.spent}${L.wait.length ? ` · ${L.wait.length} phiếu chờ ba` : ''}</div></div></div>
+        <div class="small muted" style="margin-top:4px">${last ? `Tuần trước: ${last.total} · ` : ''}Đã kiếm ${L.earned} · đã đổi ${L.spent}${L.streak ? ` · 🔥 ${L.streak} tuần liền` : ''}${L.wait.length ? ` · ${L.wait.length} phiếu chờ ba` : ''}</div></div></div>
   <div class="panel" style="margin-top:16px"><div class="ph"><h2>Huy hiệu tuần này</h2><span class="small muted">${HH.fmt(W.mon)} – ${HH.fmt(HH.add(W.mon, 6))}</span></div>
     <div class="hhgrid">${W.items.map(card).join('')}</div>
-    ${W.scores.length ? `<ul class="bonus">${W.scores.map(s => `<li>⭐ Điểm ${esc(String(s.value).replace('.', ','))} ${esc(s.tn)} – ${esc(s.subject)} <b>+${s.pts} 🏅</b></li>`).join('')}</ul>` : ''}
-    <details style="margin-top:8px"><summary class="small" style="cursor:pointer;font-weight:700">⭐ Điểm kiểm tra đổi ra huy hiệu thế nào?</summary>
-      <table class="scores">${Object.values(HH.SCORE).map(r => `<tr><td style="width:auto">${esc(r.n)}</td><td>${r.t.map(([m, v]) => `${m >= 1 ? (m === 10 ? '10' : '≥ ' + m) : 'mỗi lần'}: <b>+${v}</b>`).join(' · ')}</td></tr>`).join('')}</table></details>
-    ${W.bonus.length ? `<ul class="bonus">${W.bonus.map(b => `<li>${b.n >= 0 ? '🌟 Ba thưởng <b>+' + b.n : '⚠️ Ba trừ <b>' + b.n}</b> – ${esc(b.why)}</li>`).join('')}</ul>` : ''}</div>
+    ${W.scores.length ? `<ul class="bonus">${W.scores.map(s => `<li>📝 Điểm ${esc(String(s.value).replace('.', ','))} ${esc(s.tn)} – ${esc(s.subject)} <b>+${s.pts} 🏅</b>${s.stars ? ` <b>+⭐ ${HH.starTxt(s.stars)}</b>` : ''}</li>`).join('')}</ul>` : ''}
+    <details style="margin-top:8px"><summary class="small" style="cursor:pointer;font-weight:700">📝 Điểm kiểm tra được bao nhiêu 🏅 và ⭐?</summary>
+      <table class="scores">${Object.entries(HH.SCORE).map(([k, r]) => `<tr><td style="width:auto">${esc(r.n)}</td><td>${r.t.map(([m, v]) => `${m >= 1 ? (m === 10 ? '10' : '≥ ' + m) : 'mỗi lần'}: <b>+${v} 🏅</b>`).join(' · ')}${HH.STAR10[k] ? ` · điểm 10: <b>⭐ ${HH.STAR10[k]}</b>${L.R.starLevel < 2 ? ` · điểm 9: <b>⭐ ${HH.starTxt(HH.STAR10[k] / 2)}</b>` : ''}` : ''}</td></tr>`).join('')}</table>
+      <p class="small muted">⭐ dùng để đổi các phần thưởng lớn (sách, phim, khu vui chơi…).</p></details>
+    ${W.bonus.length ? `<ul class="bonus">${W.bonus.map(b => `<li>${b.n >= 0 ? '🌟 Ba thưởng <b>+' + (b.kind === 'star' ? '⭐ ' + HH.starTxt(b.n) : b.n + ' 🏅') : '⚠️ Ba trừ <b>' + (b.kind === 'star' ? '⭐ ' + HH.starTxt(b.n) : b.n + ' 🏅')}</b> – ${esc(b.why)}</li>`).join('')}</ul>` : ''}</div>
   <div class="panel"><div class="ph"><h2>🎁 Đổi thưởng</h2><span class="small muted">${open ? 'Hôm nay đổi được – ba sẽ duyệt' : 'Đổi vào ' + L.R.openDays.map(w => SHORT[w]).join(', ')}</span></div>
     <div class="rwgrid">${L.R.catalog.map(rw).join('')}</div>
-    ${L.redeems.length ? `<h3 style="font-size:17px;margin:16px 0 4px">Phiếu đổi thưởng của con</h3><ul class="rlist">${L.redeems.slice(0, 12).map(x => `<li><span>${esc(x.em || '🎁')}</span><span style="flex:1"><b>${esc(x.name)}</b> <span class="small muted">· ${fmt(x.day)} ${hm(x.at)} · 🏅 ${x.cost}</span>${x.note ? `<br><span class="small">💬 Ba: ${esc(x.note)}</span>` : ''}</span>
+    ${L.redeems.length ? `<h3 style="font-size:17px;margin:16px 0 4px">Phiếu đổi thưởng của con</h3><ul class="rlist">${L.redeems.slice(0, 12).map(x => `<li><span>${esc(x.em || '🎁')}</span><span style="flex:1"><b>${esc(x.name)}</b> <span class="small muted">· ${fmt(x.day)} ${hm(x.at)} · 🏅 ${x.cost}${+x.stars ? ' + ⭐ ' + HH.starTxt(+x.stars) : ''}</span>${x.note ? `<br><span class="small">💬 Ba: ${esc(x.note)}</span>` : ''}</span>
       <span class="st ${x.st}">${ST_N[x.st]}</span>${x.st === 'wait' ? `<button class="btn line" style="padding:4px 10px;font-size:13px" data-act="rCancel" data-id="${esc(x.id)}">Huỷ</button>` : ''}</li>`).join('')}</ul>` : ''}
   </div>
   ${L.weeks.length > 1 ? `<div class="panel"><div class="ph"><h2>Các tuần trước</h2></div><div class="sjbars">${L.weeks.slice(0, -1).reverse().slice(0, 8).map(w => `<div class="sjbar" style="background:var(--hi-soft);color:#6B5200"><div class="small" style="font-weight:700">${HH.fmt(w.mon)} – ${HH.fmt(HH.add(w.mon, 6))}</div><b>${w.total}</b> <span class="small">huy hiệu</span><div class="bar"><i style="width:${Math.min(100, Math.round(w.auto * 100 / HH.AUTO_MAX))}%"></i></div></div>`).join('')}</div></div>` : ''}`;
@@ -1355,7 +1379,7 @@ app.addEventListener('click', async e => {
     case 'rNo': S.rPick = ''; render(); break;
     case 'rYes': { const L = hhLedger(allEvents()), it = L.R.catalog.find(x => x.id === d.id); S.rPick = ''; if (!it) return;
       const no = HH.canRedeem(L, it, today()); if (no){ toast(no); return; }
-      addEvent({type: 'redeem', rid: it.id, name: it.n, em: it.em || '🎁', cost: +it.cost}); toast('Đã gửi phiếu đổi thưởng – chờ ba duyệt nhé!'); break; }
+      addEvent({type: 'redeem', rid: it.id, name: it.n, em: it.em || '🎁', cost: +it.cost, ...(+it.stars ? {stars: +it.stars} : {})}); toast('Đã gửi phiếu đổi thưởng – chờ ba duyệt nhé!'); break; }
     case 'rCancel': if (confirm('Huỷ phiếu đổi thưởng này? Huy hiệu sẽ được hoàn lại.')){ addEvent({type: 'redeemCancel', ref: d.id}); toast('Đã huỷ phiếu – huy hiệu đã hoàn lại'); } break;
     case 'mark': {
       const p = S.plans[d.day], t = findTask(planTasks(p), d.id); if (!t) return;

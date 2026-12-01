@@ -2402,7 +2402,7 @@ app.addEventListener('click', async e => {
     case 'aiWeek': aiWeek(); break;
     case 'localConnect': await STORE().connect(); render(); break;
     case 'kidSync': await ingestKid(); schedulePublish(0); break;
-    case 'hhDec': case 'hhBonus': case 'hhBonusDel': case 'hhCatAdd': case 'hhCatDel': case 'hhCatSave': case 'hhDay': await hhAct(d); break;
+    case 'hhDec': case 'hhBonus': case 'hhBonusDel': case 'hhCatAdd': case 'hhCatDel': case 'hhCatSave': case 'hhDay': case 'hhLevel': await hhAct(d); break;
     case 'doBaiPrint': doBaiPrint(); break;
     case 'kidGrade': kidGradeSet(d.ev, {grades: {[d.q]: d.v}}); break;
     case 'kidReveal': kidRevealSet(d.ev, d.v === '1'); break;
@@ -2862,7 +2862,7 @@ async function ingestKid(){
 async function applyKid(ev){
   const day = ev.day || String(ev.at || '').slice(0, 10) || TODAY;
   // ba 1/12: phieu doi thuong -> luu vinh vien vao meta.rewards.log (app con chi tai con-ghi 30 ngay); con huy -> dec 'cancel'
-  if (ev.type === 'redeem'){ await metaMerge({rewards: {log: {[ev.id]: {rid: ev.rid || '', name: ev.name || '', em: ev.em || '🎁', cost: +ev.cost || 0, day, at: ev.at}}}}); toast(`🎁 Con xin đổi thưởng: ${ev.name} (🏅 ${ev.cost})`); return; }
+  if (ev.type === 'redeem'){ await metaMerge({rewards: {log: {[ev.id]: {rid: ev.rid || '', name: ev.name || '', em: ev.em || '🎁', cost: +ev.cost || 0, ...(+ev.stars ? {stars: +ev.stars} : {}), day, at: ev.at}}}}); toast(`🎁 Con xin đổi thưởng: ${ev.name} (🏅 ${ev.cost}${+ev.stars ? ' + ⭐ ' + ev.stars : ''})`); return; }
   if (ev.type === 'redeemCancel'){ const dc = hhR().dec || {}; if (ev.ref && !dc[ev.ref]) await metaMerge({rewards: {dec: {[ev.ref]: {st: 'cancel', at: ev.at}}}}); return; }
   if (ev.type === 'mark'){
     const v = ev.mark ? KID_MARK[ev.mark] : 'todo';
@@ -3281,7 +3281,7 @@ setInterval(() => { const d = new Date(), now = `${d.getFullYear()}-${String(d.g
    -> gui con trong chung.json (rewards). Ba duyet phieu o Hom nay / Tuan; thuong-tru them o Tuan. */
 const HHB = {plans: {}, sha: {}, busy: false, loaded: false, cat: null};
 const hhR = () => (S.meta && S.meta.rewards) || {};
-const hhPub = () => { const r = hhR(), c = HH.conf(r); return {start: c.start, catalog: Array.isArray(r.catalog) && r.catalog.length ? r.catalog : HH.CATALOG, openDays: c.openDays, bonus: c.bonus, dec: c.dec, weeks: c.weeks, log: c.log,
+const hhPub = () => { const r = hhR(), c = HH.conf(r); return {start: c.start, starLevel: c.starLevel, catalog: Array.isArray(r.catalog) && r.catalog.length ? r.catalog : HH.CATALOG, openDays: c.openDays, bonus: c.bonus, dec: c.dec, weeks: c.weeks, log: c.log,
   scores: S.scores.filter(x => x.date >= c.start).map(x => ({id: x.id, subject: x.subject, type: x.type, value: x.value, date: x.date}))}; };   // ba 1/12: diem kiem tra -> 🏅
 const hhLedgerBa = () => HH.ledger(HHB.plans, KID.events, {...hhR(), scores: hhPub().scores}, TODAY);
 async function hhSave(patch){ await metaMerge({rewards: patch}); schedulePublish(); render(); }
@@ -3302,7 +3302,7 @@ async function hhLoad(){
 const hhHm = at => { const d = new Date(at); return isNaN(d) ? '' : `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
 const HH_ST = {wait: '⏳ Chờ ba duyệt', ok: '✅ Đã đồng ý', no: '✗ Không đồng ý (đã hoàn)', cancel: '↩️ Con huỷ (đã hoàn)'};
 const hhReqRow = x => `<div class="row" style="padding:8px 0;border-top:1px dashed var(--line)">
-  <span style="font-size:24px">${esc(x.em || '🎁')}</span><span style="flex:1;min-width:170px"><b>${esc(x.name)}</b> · 🏅 ${esc(x.cost)}<br><span class="small muted">con bấm ${fmt(x.day)} ${hhHm(x.at)}</span></span>
+  <span style="font-size:24px">${esc(x.em || '🎁')}</span><span style="flex:1;min-width:170px"><b>${esc(x.name)}</b> · 🏅 ${esc(x.cost)}${+x.stars ? ' + ⭐ ' + HH.starTxt(+x.stars) : ''}<br><span class="small muted">con bấm ${fmt(x.day)} ${hhHm(x.at)}</span></span>
   <input id="hhn_${esc(x.id)}" placeholder="Lời nhắn cho con (không bắt buộc)" style="width:230px">
   <button class="btn" data-act="hhDec" data-id="${esc(x.id)}" data-v="ok">✓ Đồng ý</button>
   <button class="btn ghost" data-act="hhDec" data-id="${esc(x.id)}" data-v="no">Không đồng ý</button></div>`;
@@ -3310,7 +3310,7 @@ function hhBaTodayHTML(){
   if (!HHB.loaded) return '';
   const L = hhLedgerBa(); if (!L.wait.length) return '';
   return `<section class="card" style="border:2px solid #E8C33A"><div class="eyebrow">🎁 Con xin đổi thưởng</div>
-    <p class="small muted" style="margin:4px 0 0">Con đang có 🏅 ${L.balance} (đã trừ phiếu đang chờ). Không đồng ý → hoàn huy hiệu cho con.</p>
+    <p class="small muted" style="margin:4px 0 0">Con đang có 🏅 ${L.balance} · ⭐ ${HH.starTxt(L.stars)} (đã trừ phiếu đang chờ). Không đồng ý → hoàn huy hiệu cho con.</p>
     ${L.wait.map(hhReqRow).join('')}</section>`;
 }
 function hhBaWeekHTML(mon){
@@ -3324,26 +3324,27 @@ function hhBaWeekHTML(mon){
     <div class="eyebrow">🏅 Huy hiệu & đổi thưởng${w.final ? ' · tuần đã chốt' : w.pre ? ' · trước khi bắt đầu (chỉ xem)' : ''}</div>
     <div class="stats" style="margin-top:8px">
       <div class="stat"><b>${w.total}</b><span>🏅 tuần này (việc hằng ngày ${w.auto}/${HH.AUTO_MAX})</span></div>
-      <div class="stat"><b>${L.balance}</b><span>con đang có ≈ ${(L.balance * L.R.rate).toLocaleString('vi-VN')}đ</span></div>
+      <div class="stat"><b>${L.balance} · ⭐ ${HH.starTxt(L.stars)}</b><span>con đang có (🔥 ${L.streak} tuần liền)</span></div>
       <div class="stat"><b>${L.earned}</b><span>đã kiếm từ ${fmt(L.R.start)}</span></div>
       <div class="stat"><b>${L.spent}</b><span>đã đổi / đang chờ</span></div>
     </div>
     <div class="tablewrap" style="margin-top:10px"><table><thead><tr><th>Huy hiệu</th><th>Được</th><th>Chi tiết</th></tr></thead><tbody>
       ${w.items.map(x => `<tr><td>${x.em} ${esc(x.n)}<div class="small muted">${esc(x.d)}</div></td><td><b>${x.got}</b>/${x.max} × ${x.val} = <b>${x.pts} 🏅</b></td><td class="small">${esc((x.why || []).join(' · '))}</td></tr>`).join('')}
     </tbody></table></div>
-    ${(w.scores || []).length ? `<h3 style="margin-top:14px">⭐ Điểm kiểm tra tuần này</h3>${w.scores.map(s => `<div class="flag good"><i>+${s.pts}</i><div>${esc(s.subject)} – ${esc(s.tn)}: ${esc(String(s.value))}</div></div>`).join('')}` : ''}
-    <p class="small muted" style="margin-top:6px">Điểm → 🏅: ${Object.values(HH.SCORE).map(r => esc(r.n) + ' ' + r.t.map(([m, v]) => (m >= 1 ? (m === 10 ? '10' : '≥' + m) : '') + ':+' + v).join(' ')).join(' · ')} (nhập điểm ở mục Điểm, tính vào tuần làm bài).</p>
+    ${(w.scores || []).length ? `<h3 style="margin-top:14px">📝 Điểm kiểm tra tuần này</h3>${w.scores.map(s => `<div class="flag good"><i>+${s.pts}</i><div>${esc(s.subject)} – ${esc(s.tn)}: ${esc(String(s.value))}${s.stars ? ` · <b>⭐ ${HH.starTxt(s.stars)}</b>` : ''}</div></div>`).join('')}` : ''}
+    <p class="small muted" style="margin-top:6px">Điểm → 🏅: ${Object.values(HH.SCORE).map(r => esc(r.n) + ' ' + r.t.map(([m, v]) => (m >= 1 ? (m === 10 ? '10' : '≥' + m) : '') + ':+' + v).join(' ')).join(' · ')}. Điểm 10 → ⭐: 15 phút 1 · 1 tiết 2 · giữa kỳ 3 · cuối kỳ 4 (không theo môn). Nhập điểm ở mục Điểm, tính vào tuần làm bài.</p>
+    <p class="small" style="margin-top:4px">Độ khó ⭐: ${[[1, 'Mức 1 – điểm 9 được nửa sao'], [2, 'Mức 2 – chỉ điểm 10 có sao']].map(([v, n]) => `<button class="btn ${L.R.starLevel === v ? '' : 'ghost'}" style="padding:3px 10px;font-size:12.5px;margin:2px" data-act="hhLevel" data-v="${v}" aria-pressed="${L.R.starLevel === v}">${n}</button>`).join('')}</p>
     ${w.pre ? '' : `<h3 style="margin-top:14px">Ba thưởng / trừ thêm</h3>
-    ${w.bonus.map(b => `<div class="flag ${b.n >= 0 ? 'good' : ''}"><i>${b.n >= 0 ? '+' + b.n : b.n}</i><div style="flex:1">${esc(b.why)}</div><button class="btn ghost" style="padding:2px 10px;font-size:12px" data-act="hhBonusDel" data-id="${esc(b.id)}">Xoá</button></div>`).join('') || '<p class="small muted">Chưa có.</p>'}
-    <div class="row" style="margin-top:6px"><input id="hhbN" type="number" value="1" style="width:80px" title="Số huy hiệu (âm = trừ)"><input id="hhbW" placeholder="Lý do (con sẽ thấy), vd: tự giác dọn bàn học / đánh ✓ nhưng chưa làm" style="flex:1;min-width:220px">
+    ${w.bonus.map(b => `<div class="flag ${b.n >= 0 ? 'good' : ''}"><i>${b.n >= 0 ? '+' + b.n : b.n}${b.kind === 'star' ? '⭐' : '🏅'}</i><div style="flex:1">${esc(b.why)}</div><button class="btn ghost" style="padding:2px 10px;font-size:12px" data-act="hhBonusDel" data-id="${esc(b.id)}">Xoá</button></div>`).join('') || '<p class="small muted">Chưa có.</p>'}
+    <div class="row" style="margin-top:6px"><input id="hhbN" type="number" value="1" step="0.5" style="width:80px" title="Số (âm = trừ)"><select id="hhbK"><option value="pt">🏅 huy hiệu</option><option value="star">⭐ sao</option></select><input id="hhbW" placeholder="Lý do (con sẽ thấy), vd: tự giác dọn bàn học / đánh ✓ nhưng chưa làm" style="flex:1;min-width:220px">
       <button class="btn" data-act="hhBonus" data-mon="${mon}">＋ Ghi</button></div>`}
     ${L.wait.length ? `<h3 style="margin-top:14px">Phiếu đang chờ ba</h3>${L.wait.map(hhReqRow).join('')}` : ''}
-    ${hist.length ? `<h3 style="margin-top:14px">Phiếu đã xử lý</h3><div class="tablewrap"><table><tbody>${hist.map(x => `<tr><td>${esc(x.em || '🎁')} ${esc(x.name)}</td><td>🏅 ${esc(x.cost)}</td><td class="small">${fmt(x.day)}</td><td class="small">${HH_ST[x.st] || x.st}${x.note ? ' – ' + esc(x.note) : ''}</td></tr>`).join('')}</tbody></table></div>` : ''}
+    ${hist.length ? `<h3 style="margin-top:14px">Phiếu đã xử lý</h3><div class="tablewrap"><table><tbody>${hist.map(x => `<tr><td>${esc(x.em || '🎁')} ${esc(x.name)}</td><td>🏅 ${esc(x.cost)}${+x.stars ? ' + ⭐ ' + HH.starTxt(+x.stars) : ''}</td><td class="small">${fmt(x.day)}</td><td class="small">${HH_ST[x.st] || x.st}${x.note ? ' – ' + esc(x.note) : ''}</td></tr>`).join('')}</tbody></table></div>` : ''}
     <details style="margin-top:14px" data-openk="hhcfg" ${S.openK && S.openK.hhcfg ? 'open' : ''}><summary>⚙️ Danh mục phần thưởng & ngày đổi</summary>
-      <p class="small muted">1 🏅 ≈ ${HH.RATE.toLocaleString('vi-VN')}đ. Mỗi tuần con kiếm tối đa ${HH.AUTO_MAX} 🏅 từ việc hằng ngày (các tuần qua: 9–33) + điểm kiểm tra + ba thưởng. "Tối đa/tuần" = 0 là không giới hạn. Bỏ chọn "Hiện" để ẩn với con.</p>
-      <div class="tablewrap"><table><thead><tr><th>Biểu tượng</th><th>Phần thưởng</th><th>Giá 🏅</th><th>Tối đa/tuần</th><th>Hiện</th><th></th></tr></thead><tbody>
+      <p class="small muted">Mỗi tuần con kiếm tối đa ${HH.AUTO_MAX} 🏅 từ việc hằng ngày (các tuần qua: 9–33) + điểm kiểm tra + ba thưởng. App không hiện quy đổi ra tiền. Điều kiện phụ: ⭐ = số sao cần (bị trừ khi đổi); "Tuần ≥" = tuần đó phải kiếm đủ 🏅; "🔥 liền" = số tuần liên tiếp có 🔥 Bền bỉ. 0 = không cần / không giới hạn. Bỏ chọn "Hiện" để ẩn với con.</p>
+      <div class="tablewrap"><table><thead><tr><th>Biểu tượng</th><th>Phần thưởng</th><th>Giá 🏅</th><th>⭐</th><th>Tuần ≥ 🏅</th><th>🔥 liền</th><th>Tối đa/tuần</th><th>Hiện</th><th></th></tr></thead><tbody>
       ${cat.map((x, i) => `<tr><td><input data-hhc="${i}" data-k="em" value="${esc(x.em || '')}" style="width:56px"></td><td><input data-hhc="${i}" data-k="n" value="${esc(x.n || '')}" style="width:100%;min-width:200px"></td>
-        <td><input data-hhc="${i}" data-k="cost" type="number" min="1" value="${esc(x.cost)}" style="width:70px"></td><td><input data-hhc="${i}" data-k="perWeek" type="number" min="0" value="${esc(x.perWeek || 0)}" style="width:70px"></td>
+        <td><input data-hhc="${i}" data-k="cost" type="number" min="1" value="${esc(x.cost)}" style="width:70px"></td>${['stars', 'weekMin', 'streak'].map(k => `<td><input data-hhc="${i}" data-k="${k}" type="number" min="0" value="${esc(x[k] || 0)}" style="width:60px"></td>`).join('')}<td><input data-hhc="${i}" data-k="perWeek" type="number" min="0" value="${esc(x.perWeek || 0)}" style="width:70px"></td>
         <td><input type="checkbox" data-hhc="${i}" data-k="off" ${x.off ? '' : 'checked'}></td><td><button class="btn ghost" style="padding:2px 10px;font-size:12px" data-act="hhCatDel" data-i="${i}">Xoá</button></td></tr>`).join('')}
       </tbody></table></div>
       <div class="row" style="margin-top:8px"><button class="btn ghost" data-act="hhCatAdd">＋ Thêm phần thưởng</button><button class="btn" data-act="hhCatSave">💾 Lưu danh mục</button></div>
@@ -3352,17 +3353,19 @@ function hhBaWeekHTML(mon){
   </section>`;
 }
 document.addEventListener('input', e => { const d = e.target.dataset || {}; if (d.hhc == null || !HHB.cat) return; const x = HHB.cat[+d.hhc]; if (!x) return;
-  if (d.k === 'off') x.off = !e.target.checked; else x[d.k] = ['cost', 'perWeek'].includes(d.k) ? Math.max(0, Math.round(+e.target.value || 0)) : e.target.value; }, true);
+  if (d.k === 'off') x.off = !e.target.checked; else x[d.k] = ['cost', 'perWeek', 'stars', 'weekMin', 'streak'].includes(d.k) ? Math.max(0, Math.round(+e.target.value || 0)) : e.target.value; }, true);
 document.addEventListener('change', e => { const d = e.target.dataset || {}; if (d.hhc != null && d.k === 'off' && HHB.cat && HHB.cat[+d.hhc]) HHB.cat[+d.hhc].off = !e.target.checked; }, true);
 async function hhAct(d){
   if (d.act === 'hhDec'){ const note = ((document.getElementById('hhn_' + d.id) || {}).value || '').trim(); await hhSave({dec: {[d.id]: {st: d.v, note, at: new Date().toISOString()}}}); toast(d.v === 'ok' ? 'Đã đồng ý – con sẽ thấy trên app' : 'Đã từ chối – huy hiệu hoàn lại cho con'); return; }
-  if (d.act === 'hhBonus'){ const n = Math.round(+((document.getElementById('hhbN') || {}).value || 0)), why = ((document.getElementById('hhbW') || {}).value || '').trim();
+  if (d.act === 'hhLevel'){ await hhSave({starLevel: +d.v}); toast('Đã đổi độ khó ⭐'); return; }
+  if (d.act === 'hhBonus'){ const n = Math.round(2 * +((document.getElementById('hhbN') || {}).value || 0)) / 2, why = ((document.getElementById('hhbW') || {}).value || '').trim();
     if (!n || !why){ toast('Nhập số huy hiệu (khác 0) và lý do'); return; }
-    await hhSave({bonus: {['b' + Date.now().toString(36)]: {week: d.mon, n, why, at: new Date().toISOString()}}}); toast(n > 0 ? `Đã thưởng con +${n}` : `Đã trừ ${n}`); return; }
+    const kind = ((document.getElementById('hhbK') || {}).value) === 'star' ? 'star' : 'pt';
+    await hhSave({bonus: {['b' + Date.now().toString(36)]: {week: d.mon, n, why, ...(kind === 'star' ? {kind} : {}), at: new Date().toISOString()}}}); toast((n > 0 ? 'Đã thưởng con +' : 'Đã trừ ') + n + (kind === 'star' ? ' ⭐' : ' 🏅')); return; }
   if (d.act === 'hhBonusDel'){ if (confirm('Xoá dòng thưởng / trừ này?')) await hhSave({bonus: {[d.id]: null}}); return; }
   if (d.act === 'hhCatAdd'){ HHB.cat.push({id: 'r' + Date.now().toString(36), em: '🎁', n: '', cost: 5, perWeek: 1}); render(); return; }
   if (d.act === 'hhCatDel'){ HHB.cat.splice(+d.i, 1); render(); return; }
-  if (d.act === 'hhCatSave'){ const c = HHB.cat.filter(x => String(x.n || '').trim() && +x.cost > 0).map(x => ({id: x.id, em: x.em || '🎁', n: String(x.n).trim(), cost: +x.cost, perWeek: +x.perWeek || 0, ...(x.off ? {off: true} : {})}));
+  if (d.act === 'hhCatSave'){ const c = HHB.cat.filter(x => String(x.n || '').trim() && +x.cost > 0).map(x => ({id: x.id, em: x.em || '🎁', n: String(x.n).trim(), cost: +x.cost, perWeek: +x.perWeek || 0, ...(+x.stars ? {stars: +x.stars} : {}), ...(+x.weekMin ? {weekMin: +x.weekMin} : {}), ...(+x.streak ? {streak: +x.streak} : {}), ...(x.off ? {off: true} : {})}));
     if (!c.length){ toast('Danh mục trống'); return; } HHB.cat = null; await hhSave({catalog: c}); toast('Đã lưu danh mục phần thưởng – gửi con trong ~1 phút'); return; }
   if (d.act === 'hhDay'){ const od = new Set(HH.conf(hhR()).openDays), v = +d.d; if (od.has(v)) od.delete(v); else od.add(v); await hhSave({openDays: [...od].sort()}); return; }
 }
@@ -3372,7 +3375,10 @@ async function hhAct(d){
    DUNG CHUNG cho app ba va app con – sua O DAY (hoc-tap-6a14-ba/app/chung/huy-hieu.js) roi chay
    tools/huy-hieu/dong-bo.py (chep vao app con hoc-tap/index.html; app ba lay qua patch_ba.py).
    Dau vao giong nhau o 2 app: ke-hoach/<ngay>.json (plans) + su kien con-ghi (evs) + cau hinh ba (R = chung.rewards).
-   - Moi tuan (T2–CN) con kiem toi da 43 🏅 tu dong (moi loai co gia tri v rieng) + diem kiem tra (R.scores, ba gui) + ba thuong them (R.bonus). 1 🏅 ~ 2.000d.
+   - Moi tuan (T2–CN) con kiem toi da 43 🏅 tu dong (moi loai co gia tri v rieng) + diem kiem tra (R.scores, ba gui) + ba thuong them (R.bonus).
+   - ⭐ Sao (ba 1/12, khong theo mon): diem 10 (muc 1: ca diem 9 = nua sao) -> 15 phut 1, 1 tiet 2, giua ky 3, cuoi ky 4; ba trao them (bonus kind 'star').
+     Phan thuong lon can them sao (bi tru khi doi) / dieu kien phu: weekMin (tuan nay >= n 🏅), streak (🔥 Ben bi n tuan lien).
+   - KHONG hien quy doi ra tien tren app (ba 1/12: tranh 'hoc vi tien').
    - Huy hieu khong het han: so du = tong da kiem – da doi (dang cho ba duyet cung tinh la da tru).
    - Con doi thuong: su kien 'redeem' {rid, name, em, cost}; huy: 'redeemCancel' {ref}. Ba duyet: R.dec[idSuKien] = {st:'ok'|'no'|'cancel', note, at}.
    - App ba chep moi phieu vao R.log[idSuKien] = {rid, name, em, cost, day, at} (giu vinh vien, app con chi tai con-ghi 30 ngay).
@@ -3384,7 +3390,7 @@ const HH = (() => {
   const add = (s, n) => { const d = pd(s); d.setDate(d.getDate() + n); return iso(d); };
   const dw = s => pd(s).getDay();
   const mondayOf = s => add(s, -((dw(s) + 6) % 7));
-  const START = '2026-11-30', EARLY_H = 17, RATE = 2000;   // ba 1/12: 1 🏅 ~ 2.000d
+  const START = '2026-11-30', EARLY_H = 17;
   // v = so 🏅 moi lan dat (ba 1/12: viec can nhieu ngay / nhieu no luc duoc nhieu hon)
   const RULES = [
     {k: 'tron',  em: '🎯', n: 'Ngày trọn vẹn',   d: 'Trong ngày làm xong (✓/◯) mọi bài phải nộp đến buổi học kế tiếp', max: 6, v: 2},
@@ -3406,19 +3412,25 @@ const HH = (() => {
     ck:   {n: 'Cuối kỳ',          t: [[10, 15], [9, 10], [8, 6]]},
     cong: {n: 'Điểm cộng',        t: [[0.01, 1]]}
   };
+  // ⭐ sao cho diem 10 (khong phan biet mon); starLevel 1 = diem 9–9,5 duoc nua sao, 2 = chi diem 10 (nang do kho sau nay)
+  const STAR10 = {tx15: 1, tx45: 2, gk: 3, ck: 4};
+  const numV = s => typeof s.value === 'number' ? s.value : parseFloat(String(s.value).replace(',', '.'));
+  const scoreStars = (s, lvl) => { const v = numV(s), b = STAR10[s.type] || 0; if (isNaN(v) || !b) return 0; return v >= 10 ? b : (lvl < 2 && v >= 9 ? b / 2 : 0); };
   const scorePts = s => { const r = SCORE[s.type]; const v = typeof s.value === 'number' ? s.value : parseFloat(String(s.value).replace(',', '.')); if (!r || isNaN(v)) return 0; const x = r.t.find(([m]) => v >= m); return x ? x[1] : 0; };
   // Phan thuong mac dinh (ba sua trong app ba, muc Tuan -> Doi thuong). perWeek: so lan doi toi da moi tuan (0 = khong gioi han)
-  // ba 1/12: gia theo tien that, 1 🏅 ~ 2.000d
+  // stars: ⭐ can (bi tru khi doi); weekMin: tuan nay phai kiem >= n 🏅; streak: can 🔥 Ben bi n tuan lien (tinh ca tuan nay neu da dat)
   const CATALOG = [
-    {id: 'tien10', em: '💵', n: '10.000đ tiền tiêu vặt',          cost: 5,   perWeek: 5},
-    {id: 'tv30',   em: '📺', n: '30 phút xem TV / điện thoại',    cost: 5,   perWeek: 3},
-    {id: 'game30', em: '🎮', n: '30 phút chơi game',              cost: 5,   perWeek: 2},
-    {id: 'khuya',  em: '🌙', n: 'Thức khuya thêm 30 phút (T7/CN)', cost: 5,  perWeek: 1},
-    {id: 'kem',    em: '🍦', n: 'Đi ăn kem / trà sữa (~50.000đ)',  cost: 25,  perWeek: 1},
-    {id: 'sach',   em: '📚', n: 'Chọn 1 cuốn truyện / sách (~100.000đ)', cost: 50, perWeek: 1},
-    {id: 'phim',   em: '🎬', n: 'Vé xem phim (~100.000đ)',         cost: 50,  perWeek: 1},
-    {id: 'qua',    em: '🎁', n: 'Món quà nhỏ tự chọn (~100.000đ)', cost: 50,  perWeek: 1},
-    {id: 'choi',   em: '🎢', n: 'Đi khu vui chơi (~500.000đ)',     cost: 250, perWeek: 0}
+    {id: 'tv30',   em: '📺', n: '30 phút xem TV / điện thoại',     cost: 5,   perWeek: 3},
+    {id: 'game30', em: '🎮', n: '30 phút chơi game',               cost: 5,   perWeek: 2},
+    {id: 'khuya',  em: '🌙', n: 'Thức khuya thêm 30 phút (T7/CN)', cost: 5,   perWeek: 1},
+    {id: 'boi',    em: '🏊', n: 'Đi bơi',                          cost: 20,  perWeek: 1, streak: 2},
+    {id: 'kem',    em: '🍦', n: 'Đi ăn kem / trà sữa',             cost: 25,  perWeek: 1},
+    {id: 'tien',   em: '💵', n: 'Tiền tiêu vặt',                   cost: 35,  perWeek: 1, weekMin: 15},
+    {id: 'sach',   em: '📚', n: 'Chọn 1 cuốn truyện / sách',       cost: 40,  perWeek: 0, stars: 2},
+    {id: 'phim',   em: '🎬', n: 'Đi xem phim',                     cost: 40,  perWeek: 0, stars: 2},
+    {id: 'khoahoc',em: '🔬', n: 'Bộ đồ chơi khoa học / mô hình',   cost: 40,  perWeek: 0, stars: 2},
+    {id: 'qua',    em: '🎁', n: 'Món quà nhỏ tự chọn',             cost: 50,  perWeek: 0, stars: 2},
+    {id: 'choi',   em: '🎢', n: 'Đi khu vui chơi',                 cost: 120, perWeek: 0, stars: 5}
   ];
   const OPEN_DAYS = [6, 0];   // mac dinh: doi thuong vao T7, CN
   const DN = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
@@ -3429,9 +3441,10 @@ const HH = (() => {
   function conf(R){
     R = R || {};
     const catalog = (Array.isArray(R.catalog) && R.catalog.length ? R.catalog : CATALOG).filter(x => x && x.id && !x.off);
-    const scores = (Array.isArray(R.scores) ? R.scores : []).filter(s => s && s.date >= (R.start || START)).map(s => ({...s, pts: scorePts(s), tn: (SCORE[s.type] || {}).n || s.type}));
+    const starLevel = +R.starLevel || 1;
+    const scores = (Array.isArray(R.scores) ? R.scores : []).filter(s => s && s.date >= (R.start || START)).map(s => ({...s, pts: scorePts(s), stars: scoreStars(s, starLevel), tn: (SCORE[s.type] || {}).n || s.type}));
     const clean = o => Object.fromEntries(Object.entries(o || {}).filter(([, v]) => v));
-    return {start: R.start || START, catalog, bonus: clean(R.bonus), dec: clean(R.dec), weeks: clean(R.weeks), log: clean(R.log), scores, rate: +R.rate || RATE, openDays: Array.isArray(R.openDays) ? R.openDays : OPEN_DAYS};
+    return {start: R.start || START, catalog, bonus: clean(R.bonus), dec: clean(R.dec), weeks: clean(R.weeks), log: clean(R.log), scores, starLevel, openDays: Array.isArray(R.openDays) ? R.openDays : OPEN_DAYS};
   }
   // ---- 1 tuan: tinh tu ke hoach + su kien ----
   function week(mon, plans, evs){
@@ -3482,9 +3495,10 @@ const HH = (() => {
       const fin = R.weeks[m];
       // ban chot: items = so lan dat, val = 🏅 moi lan luc chot (gia tri doi ve sau khong anh huong tuan da chot)
       const w = fin && fin.items ? {mon: m, items: RULES.map(r => { const g = fin.items[r.k] || 0, val = (fin.val || {})[r.k] || r.v; return {k: r.k, em: r.em, n: r.n, d: r.d, max: r.max, got: g, val, pts: g * val, v: g, why: []}; }), auto: fin.auto, final: true} : week(m, plans, evs);
-      w.bonus = Object.entries(R.bonus).filter(([, b]) => b.week === m).map(([id, b]) => ({id, n: +b.n || 0, why: b.why || '', at: b.at || ''}));
-      w.scores = R.scores.filter(s => mondayOf(s.date) === m && s.pts);   // diem tinh vao tuan lam bai, khong chot (ba nhap muon van cong)
-      w.total = w.auto + w.bonus.reduce((s, b) => s + b.n, 0) + w.scores.reduce((s, x) => s + x.pts, 0);
+      w.bonus = Object.entries(R.bonus).filter(([, b]) => b.week === m).map(([id, b]) => ({id, n: +b.n || 0, kind: b.kind === 'star' ? 'star' : 'pt', why: b.why || '', at: b.at || ''}));
+      w.scores = R.scores.filter(s => mondayOf(s.date) === m && (s.pts || s.stars));   // diem tinh vao tuan lam bai, khong chot (ba nhap muon van cong)
+      w.total = w.auto + w.bonus.filter(b => b.kind === 'pt').reduce((s, b) => s + b.n, 0) + w.scores.reduce((s, x) => s + x.pts, 0);
+      w.stars = w.bonus.filter(b => b.kind === 'star').reduce((s, b) => s + b.n, 0) + w.scores.reduce((s, x) => s + x.stars, 0);
       weeks.push(w);
     }
     const cancel = new Set(evs.filter(e => e.type === 'redeemCancel').map(e => e.ref));
@@ -3495,14 +3509,26 @@ const HH = (() => {
       return {...e, st, note: dc ? dc.note || '' : '', decAt: dc ? dc.at || '' : ''};
     }).sort((a, b) => String(b.at).localeCompare(String(a.at)));
     const earned = weeks.reduce((s, w) => s + w.total, 0);
-    const spent = redeems.filter(x => ['wait', 'ok'].includes(x.st)).reduce((s, x) => s + (+x.cost || 0), 0);
-    return {R, weeks, cur: weeks[weeks.length - 1] || week(cur, plans, evs), earned, spent, balance: earned - spent, redeems, wait: redeems.filter(x => x.st === 'wait')};
+    const live = redeems.filter(x => ['wait', 'ok'].includes(x.st));
+    const spent = live.reduce((s, x) => s + (+x.cost || 0), 0);
+    const starEarned = weeks.reduce((s, w) => s + w.stars, 0), starSpent = live.reduce((s, x) => s + (+x.stars || 0), 0);
+    // chuoi tuan co 🔥 Ben bi lien nhau, ket thuc o tuan nay (neu da dat) hoac tuan truoc
+    const hasB = w => w && w.items.some(x => x.k === 'benbi' && x.got > 0);
+    let i = weeks.length - 1; if (!hasB(weeks[i])) i--; let streak = 0; while (i >= 0 && hasB(weeks[i])){ streak++; i--; }
+    return {R, weeks, cur: weeks[weeks.length - 1] || week(cur, plans, evs), earned, spent, balance: earned - spent, redeems, wait: redeems.filter(x => x.st === 'wait'),
+      starEarned, starSpent, stars: starEarned - starSpent, streak};
   }
+  const starTxt = n => String(n).replace('.5', ',5');
+  // Dieu kien phu cua 1 phan thuong (de hien tren the)
+  const condTxt = it => [+it.stars ? `⭐ ${starTxt(+it.stars)} sao` : '', +it.weekMin ? `tuần đó kiếm ≥ ${+it.weekMin} 🏅` : '', +it.streak ? `🔥 Bền bỉ ${+it.streak} tuần liền` : ''].filter(Boolean).join(' · ');
   // Con doi duoc khong? -> '' neu duoc, nguoc lai ly do
   function canRedeem(L, item, today){
     const T = today || iso(new Date()), mon = mondayOf(T);
     if (!L.R.openDays.includes(dw(T))) return 'Đổi thưởng vào ' + L.R.openDays.map(w => DN[w]).join(', ');
-    if (L.balance < +item.cost) return `Còn thiếu ${+item.cost - L.balance} huy hiệu`;
+    if (L.balance < +item.cost) return `Còn thiếu ${+item.cost - L.balance} 🏅`;
+    if (+item.stars && L.stars < +item.stars) return `Cần thêm ${starTxt(+item.stars - L.stars)} ⭐ (điểm 10)`;
+    if (+item.weekMin && L.cur.total < +item.weekMin) return `Tuần này cần kiếm ≥ ${+item.weekMin} 🏅 (đang ${L.cur.total})`;
+    if (+item.streak && L.streak < +item.streak) return `Cần 🔥 Bền bỉ ${+item.streak} tuần liền (đang ${L.streak})`;
     if (+item.perWeek){ const n = L.redeems.filter(x => x.rid === item.id && x.day >= mon && ['wait', 'ok'].includes(x.st)).length; if (n >= +item.perWeek) return `Tuần này đã đổi ${n}/${item.perWeek} lần`; }
     return '';
   }
@@ -3515,7 +3541,7 @@ const HH = (() => {
     }
     return out;
   }
-  return {RULES, AUTO_MAX, SCORE, RATE, scorePts, CATALOG, OPEN_DAYS, START, week, ledger, canRedeem, toFinalize, mondayOf, conf, fmt, add};
+  return {RULES, AUTO_MAX, SCORE, STAR10, scorePts, scoreStars, starTxt, condTxt, CATALOG, OPEN_DAYS, START, week, ledger, canRedeem, toFinalize, mondayOf, conf, fmt, add};
 })();
 /*HH:END*/
 
