@@ -2,16 +2,16 @@
 <title>Trợ lý 6A14</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Lora:ital,wght@1,600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 :root{
-  --paper:#F5F7FB; --card:#FFFFFF; --ink:#1D2133; --muted:#5D6479; --line:#DDE3EE; --grid:#D5DEEE;
-  --accent:#5B3E9F; --accent-ink:#FFFFFF; --accent-soft:#EFEAFB;
-  --p1:#BF3A30; --p1-soft:#FCEBE8; --p2:#A86B12; --p2-soft:#FBF1DF; --p3:#667085; --p3-soft:#EEF0F4;
-  --ok:#2E7D52; --ok-soft:#E4F3EA; --rev:#A86B12; --help:#BF3A30;
+  --paper:#F6F8FE; --card:#FFFFFF; --ink:#1F2A4D; --muted:#5E6A8A; --line:#D9E0F0; --grid:#DFE6F7;
+  --accent:#5B43D6; --accent-ink:#FFFFFF; --accent-soft:#ECE8FF; --hi:#FFD84D; --hi-soft:#FFF6CC; --hi-ink:#6B5200;
+  --p1:#D2443B; --p1-soft:#FDE6E4; --p2:#B97100; --p2-soft:#FFF0D2; --p3:#667085; --p3-soft:#EEF0F4;
+  --ok:#1F8A57; --ok-soft:#DFF5E9; --rev:#B97100; --help:#D2443B; --r-lg:20px; --r-md:14px;
   --shadow:0 1px 2px rgba(29,33,51,.06),0 2px 10px rgba(29,33,51,.05);
   --f-body:"Be Vietnam Pro",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
-  --f-disp:"Lora",Georgia,"Times New Roman",serif;
+  --f-disp:"Baloo 2","Be Vietnam Pro",system-ui,sans-serif;
   --mc-blue:#1F5FBF;
   --s-toan:#DCE8FB; --s-toan-ink:#1C4A96; --s-van:#FBE0E6; --s-van-ink:#942843; --s-anh:#DCF1E2; --s-anh-ink:#1C6636;
   --s-khtn:#D6EFEF; --s-khtn-ink:#0F6265; --s-lsdl:#FBEACB; --s-lsdl-ink:#7E5205; --s-khac:#F1F1F5; --s-khac-ink:#3B4052;
@@ -191,6 +191,102 @@ table.tkb td.x.dim{color:var(--muted)}
 .empty{color:var(--muted);font-size:14px;padding:6px 0}
 .ai{white-space:pre-wrap;font-size:14px;background:var(--paper);border-radius:10px;padding:12px;border:1px solid var(--line)}
 @media (prefers-reduced-motion:no-preference){.task,.btn{transition:opacity .15s,background .15s}}
+
+/* ===== giao dien moi (ba 1/12) – giong app con ===== */
+body{background-color:var(--paper);background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:22px 22px}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--hi:#E8C33A;--hi-soft:#3A3218;--hi-ink:#F3D77A}}
+:root[data-theme="dark"]{--hi:#E8C33A;--hi-soft:#3A3218;--hi-ink:#F3D77A}
+h1,h2,h3{font-family:var(--f-disp)}
+h2{font-size:21px;font-weight:700;line-height:1.2}
+h3{font-size:16.5px;font-weight:700}
+.shell{display:grid;grid-template-columns:236px 1fr;min-height:100vh}
+.side{background:var(--card);border-right:2px solid var(--line);padding:18px 14px;position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:6px;overflow:auto}
+.side .brand{display:flex;align-items:center;gap:10px;padding:0 6px 10px;text-transform:none;letter-spacing:0;color:var(--ink)}
+.side .brand b{font:800 20px/1.05 var(--f-disp);color:var(--accent)}
+.side .brand small{display:block;font:600 12px var(--f-body);color:var(--muted)}
+.dnav{display:flex;align-items:center;gap:6px;background:var(--paper);border:2px solid var(--line);border-radius:var(--r-md);padding:6px;margin-bottom:6px}
+.dnav .iconbtn{width:34px;height:34px;border-radius:10px;font-size:18px}
+.dnav .dd{flex:1;text-align:center;line-height:1.15}
+.dnav .dd b{display:block;font:800 17px var(--f-disp);color:var(--accent)}
+.dnav .dd span{font-size:12px;color:var(--muted)}
+.side .todaybtn{width:100%;margin-bottom:6px;border-radius:10px}
+.nav button{display:flex;align-items:center;gap:12px;width:100%;border:0;background:none;padding:10px 12px;border-radius:12px;font:600 15px var(--f-body);color:var(--muted);text-align:left;cursor:pointer}
+.nav button .ic{font-size:19px;width:24px;text-align:center}
+.nav button[aria-current="page"]{background:var(--accent-soft);color:var(--accent)}
+.nav button:hover{color:var(--ink)}
+.nav .nb{margin-left:auto;background:var(--p1);color:#fff;border-radius:99px;font-size:11px;padding:1px 7px}
+.sidefoot{margin-top:auto;padding:12px;border-radius:var(--r-md);background:var(--hi-soft);font:600 14px/1.35 var(--f-disp);color:var(--hi-ink)}
+.main{padding:22px 32px 90px;min-width:0;max-width:1400px}
+.main > .top{display:flex;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:6px}
+.main > .top h1{font:800 32px/1.1 var(--f-disp);margin:0}
+.main > .top .sub{color:var(--muted);margin-top:2px}
+.main > .top .grow{flex:1;min-width:220px}
+section.card,.fold{background:var(--card);border:2px solid var(--line);border-radius:var(--r-lg);padding:18px 20px;box-shadow:none}
+.eyebrow{font-size:12px}
+.stack{gap:16px;margin-top:16px}
+.btn{border-radius:12px;font-weight:700}
+.btn.ghost{border-width:2px}
+.chip{border-radius:99px;padding:2px 9px}
+.note{background:var(--accent-soft);border-radius:var(--r-md)}
+/* the so lieu dau trang */
+.kstats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:14px 0 0}
+.kstat{background:var(--card);border:2px solid var(--line);border-radius:var(--r-lg);padding:14px 16px;display:flex;gap:12px;align-items:center}
+.kstat .em{font-size:28px;line-height:1}
+.kstat b{font:800 26px/1 var(--f-disp);display:block}
+.kstat span{font-size:13px;color:var(--muted)}
+.kstat.hot{border-color:#E8C33A;background:linear-gradient(var(--hi-soft),var(--card))}
+.kbar{height:8px;background:var(--grid);border-radius:99px;overflow:hidden;margin-top:6px}.kbar i{display:block;height:100%;background:var(--ok);border-radius:99px}
+/* 2 cot */
+.cols2{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(300px,1fr);gap:18px;align-items:start;margin-top:16px}
+.cols2 > .stack{margin-top:0}
+/* hop cho ba xu ly */
+.inbox{border-color:#E8C33A!important;background:linear-gradient(var(--hi-soft),var(--card) 70px)!important;margin-top:16px}
+.inbox .it{display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px dashed var(--line);flex-wrap:wrap}
+.inbox .it:first-of-type{border-top:0}
+.inbox .it .ic{font-size:20px;width:26px;text-align:center}
+.inbox .it .tx{flex:1;min-width:200px}
+/* bai tap dang dong gon */
+.tdet{border:2px solid var(--line);border-radius:var(--r-md);background:var(--card);margin:6px 0}
+.tdet > summary{list-style:none;display:flex;gap:8px;align-items:center;padding:8px 12px;cursor:pointer;flex-wrap:nowrap;color:var(--ink);font-weight:500}
+.tdet > summary > *{flex:none}
+.tdet > summary > .ctx{flex:1 1 0}
+.tdet > summary::-webkit-details-marker{display:none}
+.tdet > summary::after{content:'▾';margin-left:auto;color:var(--muted);font-size:13px;flex:none}
+.tdet[open] > summary::after{content:'▴'}
+.tdet[open]{border-color:var(--accent)}
+.tdet.P1{border-left:5px solid var(--p1)}.tdet.P2{border-left:5px solid var(--p2)}.tdet.P3{border-left:5px solid var(--p3)}
+.tdet.isdone > summary .ctx{color:var(--muted);text-decoration:line-through;text-decoration-color:var(--line)}
+.tdet .ctx{min-width:0;font-size:14.5px;line-height:1.4}
+.tdet .cdue{font-size:12.5px;color:var(--muted);white-space:nowrap}
+.tdet .tdbody{padding:2px 12px 12px;border-top:1px dashed var(--line)}
+.tdet .tdbody .tedit,.tdet .tdbody .kwrap{margin-left:0}
+.tbody2{display:flex;flex-direction:column;gap:8px;margin:10px 0 6px}
+.mk{width:26px;height:26px;border-radius:50%;display:inline-grid;place-items:center;font-weight:800;font-size:14px;flex:none;border:2px solid var(--line);color:var(--muted);background:var(--card)}
+.mk.done{background:var(--ok);border-color:var(--ok);color:#fff}.mk.review{background:var(--p2-soft);border-color:var(--p2);color:var(--p2)}.mk.help{background:var(--p1);border-color:var(--p1);color:#fff}
+.srcb{font-size:11.5px;font-weight:600;color:var(--muted);border:1px solid var(--line);border-radius:99px;padding:1px 8px}
+.sjgrp > h3.sjh{border:0;margin:12px 0 2px;display:flex;align-items:center;gap:8px}
+.sjdot{display:inline-block;padding:2px 10px;border-radius:99px;font-size:14px}
+.qmini{font-size:12px;font-weight:700;color:var(--accent)}
+/* cot phai */
+.side-card h2{font-size:19px}
+.fold > summary{cursor:pointer;font:700 16px var(--f-disp);list-style:none}
+.fold > summary::-webkit-details-marker{display:none}
+.fold > summary::before{content:'▸ ';color:var(--muted)}
+.fold[open] > summary::before{content:'▾ '}
+.fold section.card{border:0;padding:0;margin-top:8px;background:none}
+.storefoot{margin-top:26px;opacity:.85}
+.linkb{border:0;background:none;color:var(--accent);text-decoration:underline;padding:0;cursor:pointer;font:inherit}
+@media (max-width:1180px){.cols2{grid-template-columns:minmax(0,1fr)}.kstats{grid-template-columns:repeat(2,1fr)}}
+@media (max-width:860px){
+  .shell{grid-template-columns:minmax(0,1fr)}
+  .side{position:fixed;bottom:0;top:auto;left:0;right:0;height:auto;flex-direction:row;padding:6px;border-right:0;border-top:2px solid var(--line);z-index:10;overflow:visible}
+  .side .brand,.side .sidefoot,.side .dnav,.side .todaybtn{display:none}
+  .nav{display:flex;width:100%}.nav button{flex-direction:column;gap:2px;padding:6px 2px;font-size:11px;text-align:center;justify-content:center}
+  .nav .nb{position:absolute;margin:0}
+  .main{padding:14px 14px 90px}
+  .mdnav{display:flex!important}
+}
+.mdnav{display:none;align-items:center;gap:8px}
 </style>
 
 <div id="app"></div>
@@ -957,6 +1053,7 @@ function taskHTML(t, day, opts={}){
   const st = opts.status !== false ? `<div class="seg" role="group" aria-label="Trạng thái">${STATUS.map(([k,n])=>`<button data-act="status" data-id="${t.id}" data-v="${k}" aria-pressed="${(t.status||'todo')===k}"><span class="dot ${k}"></span>${n}</button>`).join('')}</div>` : '';
   const cause = debt ? `<div class="row small"><span class="muted">Nguyên nhân nợ:</span><select data-act="cause" data-id="${t.id}" aria-label="Nguyên nhân"><option value="">— chọn —</option>${Object.entries(CAUSE).map(([k,c])=>`<option value="${k}" ${t.cause===k?'selected':''}>${k} – ${c.n}</option>`).join('')}</select>${p==='P3'?`<button class="btn ghost small" data-act="drop" data-id="${t.id}">Bỏ (P3 không thành nợ)</button>`:''}</div>${t.cause?`<div class="hint">${esc(CAUSE[t.cause].h)}</div>`:''}` : '';
   const vbtn = t.virtual ? `<div class="row small"><span class="muted">Bài tự động theo TKB, không nằm trong tab Bài tập.</span><button class="btn ghost" style="padding:4px 10px;font-size:12.5px" data-act="noSBT" data-id="${t.id}">✕ Bỏ bài này (cô không giao)</button></div>` : '';
+  if (opts.noHead) return `<div class="tbody2">${st}${cause}${vbtn}</div>`;
   return `<div class="task ${p} ${t.status==='done'?'done':''}">
     <div class="tmain">${debt?'<span class="chip debt">NỢ</span>':''}<span class="chip ${p}">${p}</span>${isExam(t)?'<span class="chip debt" style="background:var(--accent);color:var(--accent-ink)">ÔN KT</span>':''}${t.virtual?'<span class="chip" style="border:1px dashed var(--muted);color:var(--muted)">TỰ ĐỘNG</span>':''}<span class="subj">${esc(t.subject)}</span><span class="src">${SRC[t.source]||'Vở'}</span><span class="due">${t.backlog ? (t.planDay ? 'giao '+fmt(t.planDay) : 'chưa xếp ngày') : 'nộp '+fmt(t.due)}</span>
     <span class="txt">${esc(t.content)}${t.note?` <span class="muted small">· ${esc(t.note)}</span>`:''}</span></div>${st}${cause}${vbtn}</div>`;
@@ -1341,55 +1438,90 @@ function viewToday(){
   const log = S.logDraft[day] || (S.logDraft[day] = {...(S.logs[day]||{})});
   const msg = childMessage(day);
 
-  return `<div class="stack">
-  ${hhBaTodayHTML()}
-  ${kidPanelHTML(day)}
-  <section class="card">
-    <div class="eyebrow">Loại ngày</div>
-    <h2>${esc(pf.type)}</h2>
-    <div class="grid2">
-      <div><h3 style="margin-top:0">Hôm nay học</h3>${periodsHTML(day)}</div>
-      <div><h3 style="margin-top:0">Ngày mai (${fmt(tm)})</h3>${periodsHTML(tm)}<p class="small muted" style="margin-top:6px">Mang thêm: ${esc(prepOf(tm)[dow(tm)].items)}</p></div>
+  // ba 1/12: giao dien moi – so lieu, cho ba xu ly, 2 cot (bai chieu nay | mai hoc + toi nay)
+  const stTot = checkList.length, stDone = checkList.filter(t => ['done', 'review'].includes(t.status || 'todo')).length, pct = stTot ? Math.round(stDone * 100 / stTot) : 0;
+  const stEv = S.store === 'gh' ? KID.events.find(e => e.type === 'start' && (e.day || String(e.at).slice(0, 10)) === day) : null;
+  const HL = typeof HHB !== 'undefined' && HHB.loaded ? hhLedgerBa() : null;
+  const inbox = uiInboxHTML(day, helpItems);
+  return `<div class="kstats">
+    <div class="kstat"><span class="em">✅</span><div style="flex:1"><b>${stDone}/${stTot}</b><span>Bài chiều nay con đã làm</span><div class="kbar"><i style="width:${pct}%"></i></div></div></div>
+    <div class="kstat"><span class="em">${stEv ? '⏱️' : '▶️'}</span><div><b>${stEv ? hhmm(stEv.at) : '--:--'}</b><span>${stEv ? 'Con bắt đầu học' : 'Con chưa bấm bắt đầu'}</span></div></div>
+    <div class="kstat"><span class="em">🏅</span><div><b>${HL ? HL.balance + (HL.stars ? ` <span style="font-size:.7em">⭐ ${HH.starTxt(HL.stars)}</span>` : '') : '…'}</b><span>Huy hiệu của con${HL ? ' · tuần này +' + HL.cur.total : ''}</span></div></div>
+    <div class="kstat ${uiInboxCount() ? 'hot' : ''}"><span class="em">📥</span><div><b>${uiInboxCount()}</b><span>Việc chờ ba xử lý</span></div></div>
+  </div>
+  ${inbox}
+  <div class="cols2">
+    <div class="stack">
+      ${lsdlMissingHTML(day)}
+      ${taskBoardHTML(day, checkList)}
+      ${progressCardHTML(day)}
+      ${moveCardHTML(day)}
+      ${examDocsHTML(day)}
     </div>
-    <p class="note" style="margin-top:12px"><b>Trọng tâm chiều nay:</b> ${esc(pf.focus)}</p>
-  </section>
-
-  ${progressCardHTML(day)}
-  ${lsdlMissingHTML(day)}
-  ${taskBoardHTML(day, checkList)}
-
-  ${moveCardHTML(day)}
-  ${examDocsHTML(day)}
-
-  <section class="card">
-    <div class="eyebrow">Tối nay ba/mẹ cần làm gì</div>
-    <h2>${pf.budget ? `Kèm tối đa ${pf.budget} phút` : (w===6 ? 'Không kèm bài – Weekly Review 19:30' : 'Không kèm bài – chỉ chuẩn bị tuần mới')}</h2>
-
-    <h3>1. Kiểm tra</h3>
-    ${p1Tomorrow.length ? `<p>Bài phải nộp ${fmt(tm)}: ${p1Tomorrow.map(t=>`<b>${esc(t.subject)}</b> (${STATUS.find(s=>s[0]===(t.status||'todo'))[1].toLowerCase()})`).join(', ')}.</p>` : `<p class="muted">Chưa ghi nhận bài nào nộp ${fmt(tm)}. Hỏi con đối chiếu lại Sổ và eNetViet.</p>`}
-    ${spot ? `<p>Xem nhanh chất lượng 1 bài đã xong: <b>${esc(spot.subject)}</b> – ${esc(spot.content)}. Chỉ xem, không sửa hộ.</p>` : ''}
-
-    <h3>2. Hỗ trợ con</h3>
-    ${coach.length ? coach.map(t=>`<div style="margin-bottom:10px"><p style="margin:0"><span class="chip ${prioOf(t,day)}">${prioOf(t,day)}</span> <b>${esc(t.subject)}</b> – ${esc(t.content)} <span class="muted small">(${t.status==='help'?'cần giúp':'cần xem lại'})</span></p><div class="hint">${esc(HINT[t.subject]||HINT._)}</div></div>`).join('') : '<p class="muted">Không có mục cần giúp. Dành thời gian ghi nhận nỗ lực, để con tự chuẩn bị ngày mai.</p>'}
-    ${deferred>0 ? `<p class="small muted">${deferred} mục khác để sang hôm sau${pf.english?' (tối Alokiddy chỉ gỡ mục cần giúp của P1)':''}.</p>` : ''}
-    <details style="margin-top:6px"><summary>Thang hỗ trợ 3 mức</summary>
-      <p class="small" style="margin-top:8px"><b>Trước khi hỏi, con đã:</b> đọc lại đề 2 lần · xem lại vở ghi/SGK · thử ít nhất 1 cách.</p>
-      <p class="small"><b>Mức 1 – Hỏi gợi mở:</b> Đề hỏi gì? Con biết gì? Đã thử gì? Bước tiếp theo?<br><b>Mức 2 – Gợi ý hướng:</b> chỉ ra ví dụ trong SGK, vở ghi.<br><b>Mức 3 – Làm mẫu bài tương tự</b>, con tự làm lại bài gốc.<br><b>Không:</b> làm hộ bài sẽ nộp. Qua mức 3 chưa hiểu → con hỏi cô.</p>
-      <p class="small muted">Phân bổ: ba/mẹ hướng dẫn khoảng 1/3 thời gian, con tự làm 2/3, cuối cùng con giải thích lại cách làm.</p>
-    </details>
-
-    <h3>3. Nợ bài</h3>
-    ${debts.length ? `<p>${debts.length} mục nợ – chọn nguyên nhân ở Daily Check phía trên. P1 trả trong 24 giờ, P2 trong 3 ngày, P3 thì bỏ.</p>${debts.length>3?'<p class="warn">Quá 3 mục nợ: Weekly Review tuần này phải giảm tải.</p>':''}` : '<p class="muted">Không có nợ.</p>'}
-
-    <h3>4. Chuẩn bị cho ${fmt(tm)} (con tự làm, ba/mẹ chỉ nhìn dấu tick)</h3>
-    <p>Đọc lướt vở ghi bài gần nhất (3–5 phút/môn): <b>${esc(tmSubs.join(', ')||'—')}</b>. Lưu ý: ${esc(prepOf(tm)[dow(tm)].focus)}. Soạn cặp + ${esc(prepOf(tm)[dow(tm)].items)}.</p>
-
-    <h3>Lịch tối nay</h3>
-    <ul class="timeline">${pf.tl.map(([t,x])=>`<li><b>${t}</b><span>${esc(x)}</span></li>`).join('')}</ul>
-  </section>
-
-
+    <div class="stack">
+      <section class="card side-card">
+        <div class="eyebrow">Ngày mai · ${esc(fmt(tm))}</div>
+        <h2>Mai con học</h2>
+        ${periodsHTML(tm)}
+        <p class="small" style="margin:8px 0 0"><b>Mang thêm:</b> ${esc(prepOf(tm)[dow(tm)].items)}</p>
+        <p class="note small" style="margin-top:10px"><b>Trọng tâm chiều nay:</b> ${esc(pf.focus)}</p>
+        <details style="margin-top:8px"><summary class="small">Hôm nay học (${esc(pf.type)})</summary><div style="margin-top:6px">${periodsHTML(day)}</div></details>
+      </section>
+      <section class="card side-card">
+        <div class="eyebrow">Tối nay ba/mẹ</div>
+        <h2>${pf.budget ? `Kèm tối đa ${pf.budget} phút` : (w===6 ? 'Không kèm bài – Weekly Review 19:30' : 'Không kèm bài – chỉ chuẩn bị tuần mới')}</h2>
+        <h3>1. Kiểm tra</h3>
+        ${p1Tomorrow.length ? `<p class="small">Bài phải nộp ${fmt(tm)}: ${p1Tomorrow.map(t=>`<b>${esc(t.subject)}</b> (${STATUS.find(s=>s[0]===(t.status||'todo'))[1].toLowerCase()})`).join(', ')}.</p>` : `<p class="small muted">Chưa ghi nhận bài nào nộp ${fmt(tm)}. Hỏi con đối chiếu lại Sổ và eNetViet.</p>`}
+        ${spot ? `<p class="small">Xem nhanh 1 bài đã xong: <b>${esc(spot.subject)}</b> – ${esc(spot.content)}. Chỉ xem, không sửa hộ.</p>` : ''}
+        <h3>2. Hỗ trợ con</h3>
+        ${coach.length ? coach.map(t=>`<div style="margin-bottom:8px"><p class="small" style="margin:0"><span class="chip ${prioOf(t,day)}">${prioOf(t,day)}</span> <b>${esc(t.subject)}</b> – ${esc(t.content)} <span class="muted">(${t.status==='help'?'cần giúp':'cần xem lại'})</span></p><div class="hint">${esc(HINT[t.subject]||HINT._)}</div></div>`).join('') : '<p class="small muted">Không có mục cần giúp. Dành thời gian ghi nhận nỗ lực của con.</p>'}
+        ${deferred>0 ? `<p class="small muted">${deferred} mục khác để sang hôm sau${pf.english?' (tối Alokiddy chỉ gỡ mục cần giúp của P1)':''}.</p>` : ''}
+        <details style="margin-top:4px"><summary class="small">Thang hỗ trợ 3 mức</summary>
+          <p class="small" style="margin-top:8px"><b>Trước khi hỏi, con đã:</b> đọc lại đề 2 lần · xem lại vở ghi/SGK · thử ít nhất 1 cách.</p>
+          <p class="small"><b>Mức 1 – Hỏi gợi mở:</b> Đề hỏi gì? Con biết gì? Đã thử gì? Bước tiếp theo?<br><b>Mức 2 – Gợi ý hướng:</b> chỉ ra ví dụ trong SGK, vở ghi.<br><b>Mức 3 – Làm mẫu bài tương tự</b>, con tự làm lại bài gốc.<br><b>Không:</b> làm hộ bài sẽ nộp. Qua mức 3 chưa hiểu → con hỏi cô.</p></details>
+        <h3>3. Nợ bài</h3>
+        ${debts.length ? `<p class="small">${debts.length} mục nợ – chọn nguyên nhân trong từng bài. P1 trả trong 24 giờ, P2 trong 3 ngày, P3 thì bỏ.</p>${debts.length>3?'<p class="warn small">Quá 3 mục nợ: Weekly Review tuần này phải giảm tải.</p>':''}` : '<p class="small muted">Không có nợ.</p>'}
+        <h3>4. Chuẩn bị cho ${fmt(tm)}</h3>
+        <p class="small">Con tự làm, ba/mẹ chỉ nhìn dấu tick. Đọc lướt vở ghi bài gần nhất (3–5 phút/môn): <b>${esc(tmSubs.join(', ')||'—')}</b>. Lưu ý: ${esc(prepOf(tm)[dow(tm)].focus)}. Soạn cặp + ${esc(prepOf(tm)[dow(tm)].items)}.</p>
+        <details style="margin-top:4px"><summary class="small">18:00 Daily Check – 5 câu con tự báo cáo</summary><ol class="small" style="margin:6px 0 0;padding-left:18px"><li>Hôm nay con có những bài gì?</li><li>Con đã xong gì?</li><li>Còn gì chưa xong?</li><li>Con không hiểu phần nào?</li><li>Bài nào có hạn gần?</li></ol>
+          <p class="small muted">Khen nỗ lực trước. Bài nào con không báo mà sau mới phát hiện → nợ, nguyên nhân A.</p></details>
+      </section>
+      ${S.store === 'gh' ? `<details class="fold" data-openk="kidlog" ${S.openK.kidlog ? 'open' : ''}><summary>📱 Nhật ký thao tác của con</summary>${kidPanelHTML(day)}</details>` : ''}
+    </div>
   </div>`;
+}
+
+// ---- giao dien moi (ba 1/12): hop "Cho ba xu ly" + mau mon ----
+// Dong tom tat 1 bai (Hom nay + Bai tap): dau trang thai, NO, P, nguon, noi dung, ket qua bai on, gio con bam, han
+const UI_MK = {done: '✓', review: '◯', help: '✗', todo: ''};
+function uiSum(t, day, q){
+  const pr = prioOf(t, day), stt = t.status || 'todo', debt = isDebt(t, day);
+  return `<span class="mk ${stt}" title="${esc((STATUS.find(x => x[0] === stt) || ['', ''])[1])}">${UI_MK[stt] || ''}</span>${debt ? '<span class="chip debt">NỢ</span>' : ''}<span class="chip ${pr}">${pr}</span>${isExam(t) ? '<span class="chip debt" style="background:var(--accent);color:var(--accent-ink)">ÔN KT</span>' : ''}<span class="srcb">${esc(SRC[t.source] || 'Vở')}</span>
+    <span class="ctx">${esc(t.content)}${t.note ? ` <span class="muted small">· ${esc(clip(t.note, 60))}</span>` : ''}</span>${q ? `<span class="qmini">📤 ${q.got}/${q.max}</span>` : ''}${t.kidAt && stt !== 'todo' ? `<span class="cdue">📱 ${hhmm(t.kidAt)}</span>` : ''}<span class="cdue">${t.backlog ? (t.planDay ? 'giao ' + fmt(t.planDay) : 'chưa xếp') : 'nộp ' + fmt(t.due)}</span>`;
+}
+const UI_SJ = {'Toán':'toan','Văn':'van','Tiếng Anh':'anh','KHTN':'khtn','LS&ĐL':'lsdl'};
+const uiSj = sj => { const k = UI_SJ[sj] || 'khac'; return `background:var(--s-${k});color:var(--s-${k}-ink)`; };
+function uiChatUnread(){ try{ if (typeof CHAT === 'undefined' || CHAT.open) return 0; return chatMsgs().filter(m => m.from === 'con' && m.at > CHAT.seen).length; }catch(e){ return 0; } }
+function uiHelpTasks(){ return S.tasks.filter(t => isOpen(t) && t.status === 'help' && (!t.planDay || t.planDay <= addDays(TODAY, 1))); }
+function uiInboxCount(){
+  let n = uiChatUnread() + uiHelpTasks().length;
+  try{ if (typeof HHB !== 'undefined' && HHB.loaded) n += hhLedgerBa().wait.length; }catch(e){}
+  return n;
+}
+function uiInboxHTML(day, helpItems){
+  const items = [], un = uiChatUnread();
+  const red = typeof HHB !== 'undefined' && HHB.loaded ? hhLedgerBa().wait : [];
+  const help = uiHelpTasks(), rev = (helpItems || []).filter(t => t.status === 'review').slice(0, 6);
+  if (un) items.push(`<div class="it"><span class="ic">💬</span><span class="tx"><b>${un} tin nhắn mới của con</b></span><button class="btn" data-act="uiChat">Mở trò chuyện</button></div>`);
+  help.forEach(t => items.push(`<div class="it"><span class="ic">✗</span><span class="tx"><b>Con cần giúp</b> · <span class="sjdot small" style="${uiSj(t.subject)}">${esc(t.subject)}</span> ${esc(clip(t.content, 90))}</span><button class="btn ghost" data-act="uiOpenTask" data-id="${esc(t.id)}">Xem bài</button></div>`));
+  const red0 = red.map(x => hhReqRow(x).replace('<div class="row" style="padding:8px 0;border-top:1px dashed var(--line)">', '<div class="it">'));
+  items.push(...red0);
+  if (!items.length && !rev.length) return '';
+  return `<section class="card inbox"><div class="eyebrow">📥 Chờ ba xử lý</div>
+    ${items.length ? items.join('') : '<p class="small muted" style="margin:6px 0 0">Không có việc gấp.</p>'}
+    ${rev.length ? `<p class="small muted" style="margin:8px 0 0">◯ Con làm xong nhưng chưa chắc (ba xem lại khi rảnh): ${rev.map(t => `<button class="linkb" data-act="uiOpenTask" data-id="${esc(t.id)}">${esc(t.subject)}</button>`).join(', ')}</p>` : ''}
+    ${red.length && HHB.loaded ? `<p class="small muted" style="margin:6px 0 0">🎁 Con đang có 🏅 ${hhLedgerBa().balance} · ⭐ ${HH.starTxt(hhLedgerBa().stars)} (đã trừ phiếu chờ). Không đồng ý → hoàn lại cho con.</p>` : ''}
+  </section>`;
 }
 
 /* ============ TAB 2: NHAP BAI ============ */
@@ -1418,7 +1550,7 @@ function viewAdd(){
     ${S.parseErr?`<p class="warn" style="margin-top:10px">${esc(S.parseErr)}</p>`:''}
     ${S.progRows.length?`<h3>Tiến độ học hôm nay (từ sổ ghi chú)</h3><div class="tlist">${S.progRows.map((r,i)=>`<div class="prow" style="grid-template-columns:auto 1fr 1fr 1fr"><input type="checkbox" aria-label="Chọn" data-prow="${i}" data-k="use" ${r.use?'checked':''}><b>${esc(r.subject)}</b><label class="small muted">Bài <input type="text" data-prow="${i}" data-k="lesson" value="${esc(r.lesson)}" style="width:70px"></label><label class="small muted">Trang <input type="text" data-prow="${i}" data-k="pages" value="${esc(r.pages)}" style="width:100px"></label>${r.part||r.done===false?`<div class="full small muted">${esc(r.part)}${r.done===false?" · chưa học hết bài":""}</div>`:""}</div>`).join('')}</div>${S.rows.length?'':'<div class="row" style="margin-top:10px"><button class="btn" data-act="saveRows">Lưu tiến độ</button><button class="btn ghost" data-act="clearRows">Huỷ</button></div>'}`:''}
     ${S.rows.length?`<h3>Kiểm tra lại trước khi lưu</h3><p class="small muted">Hạn nộp để trống sẽ tự điền theo buổi học kế tiếp của môn trong TKB. Bỏ tick những dòng không cần.</p><div class="tlist">${S.rows.map(rowHTML).join('')}</div><div class="row" style="margin-top:10px"><button class="btn" data-act="saveRows">Lưu ${S.rows.filter(r=>r.use).length} bài</button><button class="btn ghost" data-act="clearRows">Huỷ</button></div>`:''}
-  </section>` : `<section class="card"><div class="eyebrow">Từ Zalo lớp</div><p class="small" style="margin:4px 0 0">Tin nhắn / ảnh bài tập của cô: <b>chụp hoặc dán vào cuộc trò chuyện với Claude</b> để Claude tách thành từng bài và nạp vào app. Bài lẻ thì ba nhập tay ở khung bên dưới.</p></section>`}
+  </section>` : ''}
 
   <section class="card">
     <div class="eyebrow">Nhập tay</div>
@@ -1478,7 +1610,7 @@ function viewTasks(){
     <p class="small muted" style="margin:0 0 8px">Tab này chỉ có bài ba đã nhập. Bài có nhãn <b>TỰ ĐỘNG</b> (SGK/SBT theo TKB) chỉ hiện ở trang Hôm nay – bỏ bằng nút "✕ Bỏ bài này" ngay dưới bài.</p>
     <div class="filters" role="group" aria-label="Lọc">${[['open','Đang mở'],['debt','Nợ'],['backlog','Nợ bài cũ'],['done','Đã xong'],['all','Tất cả']].map(([k,n])=>`<button data-act="filter" data-v="${k}" aria-pressed="${f===k}">${n} · ${counts[k]}</button>`).join('')}</div>
     ${sjBar}
-    <div class="tlist" style="margin-top:12px">${(f==='open'||f==='debt')?'<p class="small muted">Ô "Giao chiều": chọn ngày con làm bài này – bài sẽ ẩn trước ngày đó và hiện trong tin nhắn chiều hôm đó (kể cả hôm đó không có tiết môn này). Để trống = app tự xếp vào chiều trước buổi học theo TKB.</p>':''}${f==='backlog'?'<p class="small muted">Chọn ngày ở ô "Giao chiều" để bài hiện trong tin nhắn của ngày đó (mục 🔁 Nợ bài cũ). Bài chưa làm xong sẽ tiếp tục hiện các ngày sau.</p>':''}${list.length ? tkGroups(list, sjF, t=>`<div class="tkitem${t.id===S.flashId?' flash':''}" ${t.id===S.flashId?'id="flashT"':''}>${taskHTML(t,day)}${isOpen(t)?`<div class="row small" style="padding:6px 4px 0"><label class="muted">Giao chiều <input type="date" data-edit="planDay" data-id="${t.id}" value="${esc(t.planDay||'')}"></label>${t.planDay?`<span class="muted">→ hiện trong tin nhắn chiều ${fmt(t.planDay)}${t.backlog?'':' (trước ngày này ẩn)'}</span><button class="btn ghost" style="padding:2px 8px;font-size:12px" data-act="clearPlan" data-id="${t.id}">Theo TKB</button>`:(t.backlog?'':'<span class="muted">để trống = tự xếp theo TKB</span>')}</div>`:''}<div style="padding:4px 4px 0"><button class="btn ghost small" style="padding:4px 10px;font-size:12.5px" data-act="edit" data-id="${t.id}">${S.editId===t.id?'Đóng':'Sửa'}</button>${S.editId===t.id?edit(t):''}</div></div>`) : '<p class="empty">Không có bài nào trong mục này.</p>'}</div>
+    <div class="tlist" style="margin-top:12px">${(f==='open'||f==='debt')?'<p class="small muted">Ô "Giao chiều": chọn ngày con làm bài này – bài sẽ ẩn trước ngày đó và hiện trong tin nhắn chiều hôm đó (kể cả hôm đó không có tiết môn này). Để trống = app tự xếp vào chiều trước buổi học theo TKB.</p>':''}${f==='backlog'?'<p class="small muted">Chọn ngày ở ô "Giao chiều" để bài hiện trong tin nhắn của ngày đó (mục 🔁 Nợ bài cũ). Bài chưa làm xong sẽ tiếp tục hiện các ngày sau.</p>':''}${list.length ? tkGroups(list, sjF, t=>`<details class="tdet tkitem ${prioOf(t,day)} ${(t.status||'todo')==='done'?'isdone':''}${t.id===S.flashId?' flash':''}" ${t.id===S.flashId?'id="flashT"':''} data-openk="tl:${esc(t.id)}" ${S.openK['tl:'+t.id] || t.id===S.flashId || S.editId===t.id ? 'open' : ''}><summary>${uiSum(t, day)}</summary><div class="tdbody">${taskHTML(t,day,{noHead:true})}${isOpen(t)?`<div class="row small" style="padding:6px 4px 0"><label class="muted">Giao chiều <input type="date" data-edit="planDay" data-id="${t.id}" value="${esc(t.planDay||'')}"></label>${t.planDay?`<span class="muted">→ hiện trong tin nhắn chiều ${fmt(t.planDay)}${t.backlog?'':' (trước ngày này ẩn)'}</span><button class="btn ghost" style="padding:2px 8px;font-size:12px" data-act="clearPlan" data-id="${t.id}">Theo TKB</button>`:(t.backlog?'':'<span class="muted">để trống = tự xếp theo TKB</span>')}</div>`:''}<div style="padding:4px 4px 0"><button class="btn ghost small" style="padding:4px 10px;font-size:12.5px" data-act="edit" data-id="${t.id}">${S.editId===t.id?'Đóng':'Sửa'}</button>${S.editId===t.id?edit(t):''}</div></div></details>`) : '<p class="empty">Không có bài nào trong mục này.</p>'}</div>
   </section></div>`;
 }
 
@@ -1570,7 +1702,8 @@ function scSummary(sj, hk){
   else if (tx.length || gk){ avg = (sTX + (gk ? 2*gk.value : 0)) / (tx.length + (gk ? 2 : 0)); temp = true; }
   return {L, tx, gk, ck, cong, plus, avg, temp};
 }
-function viewScores(){
+function viewScores(){ return viewScores0().replace('<div class="stack">', '<div class="stack">' + hhBaWeekHTML(monday(S.cur))); }
+function viewScores0(){
   const hks = [...new Set(S.scores.map(x => x.hk || hkOf(x.date)).concat([hkOf(S.cur)]))].sort();
   const hk = S.scHK && hks.includes(S.scHK) ? S.scHK : hkOf(S.cur);
   const dr = S.scDraft; if (!dr.date) dr.date = S.cur;
@@ -1635,8 +1768,6 @@ function viewWeek(){
       <div class="stat"><b>${r1(st.avgFat)}</b><span>mức mệt (1–5)</span></div>
     </div>
   </section>
-
-  ${hhBaWeekHTML(mon)}
 
   <section class="card">
     <div class="eyebrow">Tín hiệu cần điều chỉnh</div>
@@ -2171,20 +2302,22 @@ function renderNow(){
       <p class="small" style="margin-top:6px">📥 Nhập file sao lưu (thay toàn bộ dữ liệu): <input type="file" accept=".json,application/json" data-act="localImport"></p>${L.err ? `<p class="small"><b>${esc(L.err)}</b></p>` : ''}</div>`;
   const dbNote = localNote + (S.dbState==='none' ? `<div class="warn" style="margin-top:16px">Chế độ xem này không lưu được dữ liệu – mọi thay đổi sẽ mất khi tải lại trang.${S.backupName ? `<br>Đang xem bản sao lưu: <b>${esc(S.backupName)}</b> (chỉ xem, không đồng bộ với app trên Claude).` : ''}<div style="margin-top:6px"><label class="small">📂 Mở bản sao lưu dữ liệu (file <b>.json</b> trong thư mục data): <input type="file" accept=".json,application/json" data-act="loadBackup"></label></div></div>` : S.dbState==='err' ? '<p class="warn" style="margin-top:16px">Mất kết nối dữ liệu. Tải lại trang để thử lại.</p>' : '');
   const views = {today:viewToday, add:viewAdd, tasks:viewTasks, week:viewWeek, scores:viewScores, tkb:viewTKB, sbt:viewSBT};
+  const NAVB = [['today','🏠','Hôm nay'],['add','✏️','Nhập bài'],['tasks','📚','Bài tập'],['week','📅','Tuần'],['scores','🏅','Điểm & thưởng'],['tkb','🗓️','Thời khóa biểu'],['sbt','📖','Sách BT']];
+  const TITLE = {today: 'Hôm nay', add: 'Nhập bài', tasks: 'Bài tập', week: 'Tuần', scores: 'Điểm & thưởng', tkb: 'Thời khóa biểu', sbt: 'Sách bài tập'};
+  const nIn = uiInboxCount(), okStore = !L || L.status === 'ok';
   document.getElementById('app').innerHTML = `
-  <header class="top"><div class="wrap">
-    <div class="brand"><span>Lớp 6A14 · App phụ huynh</span><span class="pilot">${pilot}</span></div>
-    <div class="daynav">
-      <button class="iconbtn" data-act="day" data-v="-1" aria-label="Ngày trước">‹</button>
-      <h1>${DAYS[w]}, ${pd(day).getDate()}/${pd(day).getMonth()+1}<small>${day===TODAY?'Hôm nay':'Đang xem ngày khác'} · ${PROFILE[w].english?'Có Alokiddy 20:00':'Không có Alokiddy'}</small></h1>
-      ${day!==TODAY?'<button class="todaybtn" data-act="today">Hôm nay</button>':''}
-      <button class="iconbtn" data-act="day" data-v="1" aria-label="Ngày sau">›</button>
-    </div>
-  </div></header>
-  <nav class="tabs" aria-label="Mục"><div class="wrap">
-    ${[['today','Hôm nay'],['add','Nhập bài'],['tasks','Bài tập'],['week','Tuần'],['scores','Điểm'],['tkb','TKB'],['sbt','Sách BT']].map(([k,n])=>`<button data-tab="${k}" aria-current="${S.tab===k?'page':'false'}">${n}</button>`).join('')}
-  </div></nav>
-  <main class="wrap">${dbNote}${S.dbState==='loading' || (S.dbState==='ok' && !(S.local && STORE().st.status!=='ok') && !(S.tasks.length && S.meta && S.progLoaded && S.keysLoaded && Object.keys(S.sbt).length) && !S.loadSlow) ? `<section class="card" style="margin-top:16px"><h2>Đang tải dữ liệu…</h2><p class="small muted">Bài tập ${S.tasks.length ? '✓' : '…'} · Tiến độ ${S.progLoaded ? '✓' : '…'} · Lời giải ${S.keysLoaded ? '✓' : '…'}</p>${S.loadSlow ? '' : ''}</section>` : views[S.tab]()}</main>
+  <div class="shell">
+  <aside class="side">
+    <div class="brand"><svg width="44" height="44" viewBox="0 0 64 64" aria-hidden="true"><ellipse cx="32" cy="38" rx="23" ry="22" fill="#5B43D6"/><path d="M12 22 L20 30 L14 32Z M52 22 L44 30 L50 32Z" fill="#5B43D6"/><ellipse cx="32" cy="45" rx="13" ry="11" fill="#ECE8FF"/><circle cx="23" cy="32" r="9" fill="#fff"/><circle cx="41" cy="32" r="9" fill="#fff"/><circle cx="24.5" cy="33" r="4.2" fill="#1F2A4D"/><circle cx="39.5" cy="33" r="4.2" fill="#1F2A4D"/><path d="M28.5 40 L32 45 L35.5 40Z" fill="#FFD84D"/><rect x="17" y="10" width="30" height="5" rx="1.5" fill="#1F2A4D"/><path d="M32 5 L50 12 L32 17 L14 12Z" fill="#1F2A4D"/></svg><div><b>Trợ lý 6A14</b><small>App phụ huynh</small></div></div>
+    <div class="dnav"><button class="iconbtn" data-act="day" data-v="-1" aria-label="Ngày trước">‹</button><div class="dd"><b>${DAYS[w]}</b><span>${pd(day).getDate()}/${pd(day).getMonth()+1}${day===TODAY?' · hôm nay':''}</span></div><button class="iconbtn" data-act="day" data-v="1" aria-label="Ngày sau">›</button></div>
+    ${day!==TODAY?'<button class="todaybtn" data-act="today">↩ Về hôm nay</button>':''}
+    <nav class="nav" aria-label="Mục">${NAVB.map(([k,i,n])=>`<button data-tab="${k}" aria-current="${S.tab===k?'page':'false'}" style="position:relative"><span class="ic">${i}</span>${n}${k==='today' && nIn ? `<b class="nb">${nIn}</b>` : ''}</button>`).join('')}</nav>
+    <div class="sidefoot">${PROFILE[w].english?'🎧 Tối nay con học Alokiddy 20:00':'🌙 Tối nay không có Alokiddy'}<div class="small" style="font-weight:500;margin-top:4px">${pilot}</div></div>
+  </aside>
+  <main class="main">
+    <div class="top"><div class="grow"><h1>${TITLE[S.tab] || ''}</h1><div class="sub">${DAYS[w]}, ${pd(day).getDate()}/${pd(day).getMonth()+1}${day===TODAY?' · hôm nay':' · <b>đang xem ngày khác</b>'}</div></div>
+      <div class="mdnav"><button class="iconbtn" data-act="day" data-v="-1" aria-label="Ngày trước">‹</button>${day!==TODAY?'<button class="todaybtn" data-act="today">Hôm nay</button>':''}<button class="iconbtn" data-act="day" data-v="1" aria-label="Ngày sau">›</button></div></div>
+    ${okStore ? '' : dbNote}${S.dbState==='loading' || (S.dbState==='ok' && !(S.local && STORE().st.status!=='ok') && !(S.tasks.length && S.meta && S.progLoaded && S.keysLoaded && Object.keys(S.sbt).length) && !S.loadSlow) ? `<section class="card" style="margin-top:16px"><h2>Đang tải dữ liệu…</h2><p class="small muted">Bài tập ${S.tasks.length ? '✓' : '…'} · Tiến độ ${S.progLoaded ? '✓' : '…'} · Lời giải ${S.keysLoaded ? '✓' : '…'}</p>${S.loadSlow ? '' : ''}</section>` : views[S.tab]()}${okStore ? `<div class="storefoot">${dbNote}</div>` : ''}</main></div>
   ${S.toast?`<div class="toast" role="status">${esc(S.toast)}</div>`:''}`;
 }
 
@@ -2402,6 +2535,10 @@ app.addEventListener('click', async e => {
     case 'aiWeek': aiWeek(); break;
     case 'localConnect': await STORE().connect(); render(); break;
     case 'kidSync': await ingestKid(); schedulePublish(0); break;
+    case 'uiChat': { const f = document.getElementById('chatFab'); if (f) f.click(); break; }
+    case 'uiOpenTask': { S.openK['tk:' + d.id] = true; S.openK['tl:' + d.id] = true; render(); setTimeout(() => { let el = document.getElementById('tk-' + d.id);
+      if (!el){ S.tab = 'tasks'; S.filter = 'open'; S.sjF = ''; S.flashId = d.id; try{ history.replaceState(null,'','#tasks'); }catch(x){} render(); setTimeout(() => { const f = document.getElementById('flashT'); if (f) f.scrollIntoView({behavior: 'smooth', block: 'center'}); }, 120); return; }
+      el.open = true; el.scrollIntoView({behavior: 'smooth', block: 'center'}); }, 80); break; }
     case 'hhDec': case 'hhBonus': case 'hhBonusDel': case 'hhCatAdd': case 'hhCatDel': case 'hhCatSave': case 'hhDay': await hhAct(d); break;
     case 'doBaiPrint': doBaiPrint(); break;
     case 'kidGrade': kidGradeSet(d.ev, {grades: {[d.q]: d.v}}); break;
@@ -3244,12 +3381,14 @@ function taskBoardHTML(day, checkList){
     const quiz = (q ? `<div class="small qline">${quizLineHTML(q)}</div>` : '') + ktLineHTML(t);
     const keys = hide ? '' : (kb(tg.filter(x => x.tid === t.id)) || missNote(t));
     const dob = !hide && s.snap && s.snap.noQuiz && s.snap.keyId ? doBaiTableHTML(day, s, i) : '';
-    return `<div class="tbrow">${taskHTML(t, day)}${ed}${quiz}${keys}${dob}</div>`; };
+    const ok = 'tk:' + t.id, pr = prioOf(t, day), stt = t.status || 'todo';
+    const sum = uiSum(t, day, q);
+    return `<details class="tdet ${pr} ${stt === 'done' ? 'isdone' : ''}" id="tk-${esc(t.id)}" data-openk="${esc(ok)}" ${S.openK[ok] ? 'open' : ''}><summary>${sum}</summary><div class="tdbody">${taskHTML(t, day, {noHead: true})}${ed}${quiz}${keys}${dob}</div></details>`; };
   const blocks = OP.groups.map((g, gi) => { const pg = p.groups[gi] || {}, sj = g.sj;
     const rows = g.tasks.map(row).join('');
     const restL = hide ? [] : tg.filter(x => x.sj === sj && !used.has(x.id)), rest = kb(restL);
     const memLbl = restL.length ? restL.map(x => lessonLabel(x.L).replace(/ – .*/, '')).filter((v, i, a) => a.indexOf(v) === i).join(', ') : '';
-    return `<div class="sjgrp"><h3 class="sjh">${esc(sj)}${pg.start ? ` <span class="small muted" style="font-weight:500">⏱ ${esc(pg.start)}–${esc(pg.end)} (~${pg.min} phút)</span>` : ''}${g.exam ? ' <span class="chip debt">ÔN KT</span>' : ''}</h3>${rows}
+    return `<div class="sjgrp"><h3 class="sjh"><span class="sjdot" style="${uiSj(sj)}">${esc(sj)}</span>${pg.start ? ` <span class="small muted" style="font-weight:500">⏱ ${esc(pg.start)}–${esc(pg.end)} (~${pg.min} phút)</span>` : ''}${g.exam ? ' <span class="chip debt">ÔN KT</span>' : ''}</h3>${rows}
       ${rest ? `<div class="small muted" style="margin-left:14px">🧠 ${exS.has(sj) ? 'Phạm vi ôn kiểm tra' : 'Học thuộc / hỏi bài miệng – bài đang học'}${memLbl ? ' (' + esc(memLbl) + ')' : ''} – riêng, không phải đáp án các bài ở trên</div>${rest}` : ''}</div>`; });
   // mon chi co phan hoc thuoc / pham vi on (khong co nhiem vu)
   const extraSj = [...new Set(tg.filter(x => !used.has(x.id)).map(x => x.sj))];
@@ -3260,9 +3399,7 @@ function taskBoardHTML(day, checkList){
     <div class="eyebrow">📋 Nhiệm vụ đã giao cho con + chấm bài${S.store === 'gh' ? ` · app của con nhận lúc ${GH.st.pubAt || '…'}` : ''}</div>
     <h2>${esc(p.title.replace(/^📚\s*/, ''))} <span class="small muted" style="font-weight:500">· ${nDone}/${n} xong${tot ? ' · ~' + tot + ' phút' : ''}</span></h2>
     ${p.head.length ? `<p class="small muted" style="margin:4px 0 6px">${p.head.map(esc).join('<br>')}</p>` : ''}
-    <details style="margin:4px 0 8px"><summary class="small">18:00 Daily Check – 5 câu hỏi con tự báo cáo</summary><ol class="qs small"><li>Hôm nay con có những bài gì?</li><li>Con đã xong gì?</li><li>Còn gì chưa xong?</li><li>Con không hiểu phần nào?</li><li>Bài nào có hạn gần?</li></ol>
-      <p class="small muted">Khen nỗ lực trước. Bài nào con không báo mà sau mới phát hiện → nợ, nguyên nhân A.</p></details>
-    <div class="row small" style="gap:8px;margin-bottom:6px"><button class="btn ghost xs" data-act="hideKeys">${hide ? 'Hiện phần chấm bài 🔑' : 'Ẩn phần chấm bài 🔑 (khi con ngồi cạnh)'}</button>${hasDoBai ? '<button class="btn ghost xs" data-act="doBaiPrint">🖨️ In phiếu dò bài</button>' : ''}<span class="muted">Dưới mỗi bài: 🔑 đáp án để chấm (bấm ✗ câu sai), 🧠 phiếu dò bài phần học thuộc, 📤 bài con làm trên app.</span></div>
+    <div class="row small" style="gap:8px;margin-bottom:6px"><button class="btn ghost xs" data-act="hideKeys">${hide ? 'Hiện phần chấm bài 🔑' : 'Ẩn phần chấm bài 🔑 (khi con ngồi cạnh)'}</button>${hasDoBai ? '<button class="btn ghost xs" data-act="doBaiPrint">🖨️ In phiếu dò bài</button>' : ''}<span class="muted">Bấm vào một bài để đổi trạng thái, ngày, xem 🔑 đáp án / bài con làm.</span></div>
     ${!hide && G.gaps ? `<div class="warn" style="margin:8px 0"><b>Con đang hổng:</b>${G.gaps}</div>` : ''}
     <div class="tlist">${blocks.join('') || '<p class="muted">Chiều nay chưa có nhiệm vụ nào.</p>'}</div>
     ${held.length ? `<details style="margin-top:8px"><summary class="small">⏸ ${held.length} bài SGK/SBT tạm giữ – môn chưa kiểm tra, giao lại từ chiều ngày thi</summary><ul class="small" style="margin:6px 0 0;padding-left:18px">${held.map(x => `<li><b>${esc(x.t.subject)}</b> [${esc(SRC[x.t.source] || x.t.source)}] ${esc(clip(x.t.content, 80))} → chiều ${fmt(x.doDay)}</li>`).join('')}</ul></details>` : ''}
@@ -3430,7 +3567,7 @@ const HH = (() => {
     {id: 'khuya',  em: '🌙', n: 'Thức khuya thêm 30 phút (T7/CN)', cost: 5,   perWeek: 1},
     {id: 'boi',    em: '🏊', n: 'Đi bơi',                          cost: 20,  perWeek: 1, streak: 2},
     {id: 'kem',    em: '🍦', n: 'Đi ăn kem / trà sữa',             cost: 25,  perWeek: 1},
-    {id: 'tien',   em: '💵', n: 'Tiền tiêu vặt',                   cost: 35,  perWeek: 1, weekMin: 15},
+    {id: 'tien',   em: '💵', n: 'Tiền tiêu vặt',                   cost: 35,  perWeek: 1},   // ba 1/12: bo dieu kien 'tuan do >= 15' – con duoc de danh nhieu tuan
     {id: 'sach',   em: '📚', n: 'Chọn 1 cuốn truyện / sách',       cost: 40,  perWeek: 0, stars: 2},
     {id: 'phim',   em: '🎬', n: 'Đi xem phim',                     cost: 40,  perWeek: 0, stars: 2},
     {id: 'khoahoc',em: '🔬', n: 'Bộ đồ chơi khoa học / mô hình',   cost: 40,  perWeek: 0, stars: 2},
