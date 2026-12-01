@@ -1342,6 +1342,7 @@ function viewToday(){
   const msg = childMessage(day);
 
   return `<div class="stack">
+  ${hhBaTodayHTML()}
   ${kidPanelHTML(day)}
   <section class="card">
     <div class="eyebrow">Loại ngày</div>
@@ -1634,6 +1635,8 @@ function viewWeek(){
       <div class="stat"><b>${r1(st.avgFat)}</b><span>mức mệt (1–5)</span></div>
     </div>
   </section>
+
+  ${hhBaWeekHTML(mon)}
 
   <section class="card">
     <div class="eyebrow">Tín hiệu cần điều chỉnh</div>
@@ -2399,6 +2402,7 @@ app.addEventListener('click', async e => {
     case 'aiWeek': aiWeek(); break;
     case 'localConnect': await STORE().connect(); render(); break;
     case 'kidSync': await ingestKid(); schedulePublish(0); break;
+    case 'hhDec': case 'hhBonus': case 'hhBonusDel': case 'hhCatAdd': case 'hhCatDel': case 'hhCatSave': case 'hhDay': await hhAct(d); break;
     case 'doBaiPrint': doBaiPrint(); break;
     case 'kidGrade': kidGradeSet(d.ev, {grades: {[d.q]: d.v}}); break;
     case 'kidReveal': kidRevealSet(d.ev, d.v === '1'); break;
@@ -2783,7 +2787,8 @@ function kidCommon(){
     exams,
     scores: S.scores.slice().sort((a,b) => String(b.date).localeCompare(String(a.date))).slice(0, 12).map(x => ({subject: x.subject, type: SCT[x.type] || x.type, value: x.value, date: x.date})),
     subjects: SUBJECTS,
-    lessons: kidLessons()   // ba 11/11: muc luc de con chon bai tu danh sach
+    lessons: kidLessons(),   // ba 11/11: muc luc de con chon bai tu danh sach
+    rewards: hhPub()   // ba 1/12: huy hieu tuan + doi thuong
   };
 }
 // Muc luc gui app con: moi mon danh sach bai (so bai that trong app, vd 'DL9', 'U4', '13') + bai hoc gan nhat
@@ -2852,9 +2857,13 @@ async function ingestKid(){
     GH.st.kidAt = stamp0();
   }catch(e){ console.error(e); }
   KID.busy = false; render(); if (typeof renderChat === 'function') renderChat();
+  hhLoad();
 }
 async function applyKid(ev){
   const day = ev.day || String(ev.at || '').slice(0, 10) || TODAY;
+  // ba 1/12: phieu doi thuong -> luu vinh vien vao meta.rewards.log (app con chi tai con-ghi 30 ngay); con huy -> dec 'cancel'
+  if (ev.type === 'redeem'){ await metaMerge({rewards: {log: {[ev.id]: {rid: ev.rid || '', name: ev.name || '', em: ev.em || '🎁', cost: +ev.cost || 0, day, at: ev.at}}}}); toast(`🎁 Con xin đổi thưởng: ${ev.name} (🏅 ${ev.cost})`); return; }
+  if (ev.type === 'redeemCancel'){ const dc = hhR().dec || {}; if (ev.ref && !dc[ev.ref]) await metaMerge({rewards: {dec: {[ev.ref]: {st: 'cancel', at: ev.at}}}}); return; }
   if (ev.type === 'mark'){
     const v = ev.mark ? KID_MARK[ev.mark] : 'todo';
     const patch = {status: v, statusAt: day, doneAt: v === 'done' ? day : null, kidMark: ev.mark || '', kidAt: ev.at};
@@ -2968,7 +2977,7 @@ function kidPanelHTML(day){
     : e.type === 'check' ? `✔ Tự kiểm tra kết quả <b>${esc(e.subject)}</b> ${esc(e.book || '')} – ${esc(e.title || '')} (lần ${e.attempt}): <b>${e.got}/${e.max}</b> ý đúng${Object.values(e.res || {}).some(v => v.r === 'wrong') ? ' · ' + Object.entries(e.res).filter(([k, v]) => v.r === 'wrong').map(([k]) => k).join(', ') + ' sai' : ''}`
     : e.type === 'quiz' ? quizLineHTML(e)
     : e.type === 'start' ? '▶️ Con bắt đầu học' : e.type === 'finish' ? `🏁 Con báo đã xong buổi học${e.text ? ' – ' + esc(e.text) : ''}`
-    : e.type === 'note' ? `💬 Con nhắn ba: <b>${esc(e.text || '')}</b>` : esc(e.type);
+    : e.type === 'note' ? `💬 Con nhắn ba: <b>${esc(e.text || '')}</b>` : e.type === 'redeem' ? `🎁 Con xin đổi thưởng: <b>${esc(e.name || '')}</b> (🏅 ${esc(e.cost)})` : e.type === 'redeemCancel' ? '↩️ Con huỷ phiếu đổi thưởng' : esc(e.type);
   const first = ev.find(e => e.type === 'mark'), last = [...ev].reverse().find(e => e.type === 'mark');
   return `<section class="card"><div class="eyebrow">📱 Con báo trên app học sinh</div>
     <h2>${ev.length ? ev.length + ' thao tác hôm ' + fmt(day) : 'Chưa có thao tác nào hôm ' + fmt(day)}</h2>
@@ -3265,6 +3274,233 @@ function taskBoardHTML(day, checkList){
 // Ba 30/11: TODAY tinh 1 lan khi mo app -> de app ba mo qua 0h (gio may) thi tai lai trang (khi khong dang go / khong con thay doi chua luu)
 setInterval(() => { const d = new Date(), now = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
   if (now !== TODAY && !GH.st.dirty && !(typeof editingEl === 'function' && editingEl())) location.reload(); }, 60000);
+
+/* ============ HUY HIEU TUAN + DOI THUONG (ba 1/12) ============
+   Bo tinh HH (app/chung/huy-hieu.js) dung chung voi app con. Cau hinh + quyet dinh cua ba: meta.app.rewards
+   {start, catalog:[{id,em,n,cost,perWeek,off}], openDays, bonus:{id:{week,n,why,at}}, dec:{idPhieu:{st,note,at}}, weeks:{thu2:{auto,items,at}}, log:{idPhieu:{...}}}
+   -> gui con trong chung.json (rewards). Ba duyet phieu o Hom nay / Tuan; thuong-tru them o Tuan. */
+const HHB = {plans: {}, sha: {}, busy: false, loaded: false, cat: null};
+const hhR = () => (S.meta && S.meta.rewards) || {};
+const hhPub = () => { const r = hhR(), c = HH.conf(r); return {start: c.start, catalog: Array.isArray(r.catalog) && r.catalog.length ? r.catalog : HH.CATALOG, openDays: c.openDays, bonus: c.bonus, dec: c.dec, weeks: c.weeks, log: c.log}; };
+const hhLedgerBa = () => HH.ledger(HHB.plans, KID.events, hhR(), TODAY);
+async function hhSave(patch){ await metaMerge({rewards: patch}); schedulePublish(); render(); }
+async function hhLoad(){
+  if (HHB.busy || S.store !== 'gh' || GH.st.status !== 'ok' || !S.metaLoaded) return; HHB.busy = true;
+  try{
+    const R = HH.conf(hhR()), from = [HH.mondayOf(R.start), HH.add(HH.mondayOf(TODAY), -7)].sort()[1];
+    const ls = (await GH.kidList('ke-hoach')).filter(f => /^\d{4}-\d{2}-\d{2}\.json$/.test(f.name) && f.name.slice(0, 10) >= from && f.name.slice(0, 10) <= TODAY);
+    for (const f of ls){ const d = f.name.slice(0, 10); if (HHB.sha[d] === f.sha) continue; const g = await GH.kidGet('ke-hoach/' + f.name); if (g.obj){ HHB.plans[d] = g.obj; HHB.sha[d] = f.sha; } }
+    HHB.loaded = true;
+    // chot tuan da qua (chi tuan con du su kien trong 14 ngay app ba tai ve)
+    const out = HH.toFinalize(HHB.plans, KID.events, hhR(), TODAY), minMon = addDays(TODAY, -14);
+    Object.keys(out).forEach(m => { if (m < minMon) delete out[m]; });
+    if (Object.keys(out).length) await hhSave({weeks: out});
+  }catch(e){ console.error(e); }
+  HHB.busy = false; render();
+}
+const hhHm = at => { const d = new Date(at); return isNaN(d) ? '' : `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
+const HH_ST = {wait: '⏳ Chờ ba duyệt', ok: '✅ Đã đồng ý', no: '✗ Không đồng ý (đã hoàn)', cancel: '↩️ Con huỷ (đã hoàn)'};
+const hhReqRow = x => `<div class="row" style="padding:8px 0;border-top:1px dashed var(--line)">
+  <span style="font-size:24px">${esc(x.em || '🎁')}</span><span style="flex:1;min-width:170px"><b>${esc(x.name)}</b> · 🏅 ${esc(x.cost)}<br><span class="small muted">con bấm ${fmt(x.day)} ${hhHm(x.at)}</span></span>
+  <input id="hhn_${esc(x.id)}" placeholder="Lời nhắn cho con (không bắt buộc)" style="width:230px">
+  <button class="btn" data-act="hhDec" data-id="${esc(x.id)}" data-v="ok">✓ Đồng ý</button>
+  <button class="btn ghost" data-act="hhDec" data-id="${esc(x.id)}" data-v="no">Không đồng ý</button></div>`;
+function hhBaTodayHTML(){
+  if (!HHB.loaded) return '';
+  const L = hhLedgerBa(); if (!L.wait.length) return '';
+  return `<section class="card" style="border:2px solid #E8C33A"><div class="eyebrow">🎁 Con xin đổi thưởng</div>
+    <p class="small muted" style="margin:4px 0 0">Con đang có 🏅 ${L.balance} (đã trừ phiếu đang chờ). Không đồng ý → hoàn huy hiệu cho con.</p>
+    ${L.wait.map(hhReqRow).join('')}</section>`;
+}
+function hhBaWeekHTML(mon){
+  if (!HHB.loaded) return `<section class="card"><div class="eyebrow">🏅 Huy hiệu & đổi thưởng</div><p class="small muted">Đang tải kế hoạch các ngày để tính huy hiệu…</p></section>`;
+  const L = hhLedgerBa(), w = L.weeks.find(x => x.mon === mon) || {...HH.week(mon, HHB.plans, KID.events), bonus: [], total: 0, pre: true};
+  if (w.pre) w.total = w.auto;
+  const raw = hhR(), cat = HHB.cat || (HHB.cat = JSON.parse(JSON.stringify(Array.isArray(raw.catalog) && raw.catalog.length ? raw.catalog : HH.CATALOG)));
+  const od = L.R.openDays, DN = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
+  const hist = L.redeems.filter(x => x.st !== 'wait').slice(0, 10);
+  return `<section class="card">
+    <div class="eyebrow">🏅 Huy hiệu & đổi thưởng${w.final ? ' · tuần đã chốt' : w.pre ? ' · trước khi bắt đầu (chỉ xem)' : ''}</div>
+    <div class="stats" style="margin-top:8px">
+      <div class="stat"><b>${w.total}</b><span>huy hiệu tuần này (tự động ${w.auto}/${HH.AUTO_MAX})</span></div>
+      <div class="stat"><b>${L.balance}</b><span>con đang có</span></div>
+      <div class="stat"><b>${L.earned}</b><span>đã kiếm từ ${fmt(L.R.start)}</span></div>
+      <div class="stat"><b>${L.spent}</b><span>đã đổi / đang chờ</span></div>
+    </div>
+    <div class="tablewrap" style="margin-top:10px"><table><thead><tr><th>Huy hiệu</th><th>Được</th><th>Chi tiết</th></tr></thead><tbody>
+      ${w.items.map(x => `<tr><td>${x.em} ${esc(x.n)}<div class="small muted">${esc(x.d)}</div></td><td><b>${x.got}</b>/${x.max}</td><td class="small">${esc((x.why || []).join(' · '))}</td></tr>`).join('')}
+    </tbody></table></div>
+    ${w.pre ? '' : `<h3 style="margin-top:14px">Ba thưởng / trừ thêm</h3>
+    ${w.bonus.map(b => `<div class="flag ${b.n >= 0 ? 'good' : ''}"><i>${b.n >= 0 ? '+' + b.n : b.n}</i><div style="flex:1">${esc(b.why)}</div><button class="btn ghost" style="padding:2px 10px;font-size:12px" data-act="hhBonusDel" data-id="${esc(b.id)}">Xoá</button></div>`).join('') || '<p class="small muted">Chưa có.</p>'}
+    <div class="row" style="margin-top:6px"><input id="hhbN" type="number" value="1" style="width:80px" title="Số huy hiệu (âm = trừ)"><input id="hhbW" placeholder="Lý do (con sẽ thấy), vd: tự giác dọn bàn học / đánh ✓ nhưng chưa làm" style="flex:1;min-width:220px">
+      <button class="btn" data-act="hhBonus" data-mon="${mon}">＋ Ghi</button></div>`}
+    ${L.wait.length ? `<h3 style="margin-top:14px">Phiếu đang chờ ba</h3>${L.wait.map(hhReqRow).join('')}` : ''}
+    ${hist.length ? `<h3 style="margin-top:14px">Phiếu đã xử lý</h3><div class="tablewrap"><table><tbody>${hist.map(x => `<tr><td>${esc(x.em || '🎁')} ${esc(x.name)}</td><td>🏅 ${esc(x.cost)}</td><td class="small">${fmt(x.day)}</td><td class="small">${HH_ST[x.st] || x.st}${x.note ? ' – ' + esc(x.note) : ''}</td></tr>`).join('')}</tbody></table></div>` : ''}
+    <details style="margin-top:14px" data-openk="hhcfg" ${S.openK && S.openK.hhcfg ? 'open' : ''}><summary>⚙️ Danh mục phần thưởng & ngày đổi</summary>
+      <p class="small muted">Mỗi tuần con kiếm tối đa ${HH.AUTO_MAX} huy hiệu tự động (thường 10–18) + ba thưởng. "Tối đa/tuần" = 0 là không giới hạn. Bỏ chọn "Hiện" để ẩn với con.</p>
+      <div class="tablewrap"><table><thead><tr><th>Biểu tượng</th><th>Phần thưởng</th><th>Giá 🏅</th><th>Tối đa/tuần</th><th>Hiện</th><th></th></tr></thead><tbody>
+      ${cat.map((x, i) => `<tr><td><input data-hhc="${i}" data-k="em" value="${esc(x.em || '')}" style="width:56px"></td><td><input data-hhc="${i}" data-k="n" value="${esc(x.n || '')}" style="width:100%;min-width:200px"></td>
+        <td><input data-hhc="${i}" data-k="cost" type="number" min="1" value="${esc(x.cost)}" style="width:70px"></td><td><input data-hhc="${i}" data-k="perWeek" type="number" min="0" value="${esc(x.perWeek || 0)}" style="width:70px"></td>
+        <td><input type="checkbox" data-hhc="${i}" data-k="off" ${x.off ? '' : 'checked'}></td><td><button class="btn ghost" style="padding:2px 10px;font-size:12px" data-act="hhCatDel" data-i="${i}">Xoá</button></td></tr>`).join('')}
+      </tbody></table></div>
+      <div class="row" style="margin-top:8px"><button class="btn ghost" data-act="hhCatAdd">＋ Thêm phần thưởng</button><button class="btn" data-act="hhCatSave">💾 Lưu danh mục</button></div>
+      <p class="small" style="margin-top:10px">Ngày con được bấm đổi: ${[1, 2, 3, 4, 5, 6, 0].map(d => `<button class="btn ${od.includes(d) ? '' : 'ghost'}" style="padding:3px 10px;font-size:12.5px;margin:2px" data-act="hhDay" data-d="${d}" aria-pressed="${od.includes(d)}">${DN[d]}</button>`).join('')}</p>
+    </details>
+  </section>`;
+}
+document.addEventListener('input', e => { const d = e.target.dataset || {}; if (d.hhc == null || !HHB.cat) return; const x = HHB.cat[+d.hhc]; if (!x) return;
+  if (d.k === 'off') x.off = !e.target.checked; else x[d.k] = ['cost', 'perWeek'].includes(d.k) ? Math.max(0, Math.round(+e.target.value || 0)) : e.target.value; }, true);
+document.addEventListener('change', e => { const d = e.target.dataset || {}; if (d.hhc != null && d.k === 'off' && HHB.cat && HHB.cat[+d.hhc]) HHB.cat[+d.hhc].off = !e.target.checked; }, true);
+async function hhAct(d){
+  if (d.act === 'hhDec'){ const note = ((document.getElementById('hhn_' + d.id) || {}).value || '').trim(); await hhSave({dec: {[d.id]: {st: d.v, note, at: new Date().toISOString()}}}); toast(d.v === 'ok' ? 'Đã đồng ý – con sẽ thấy trên app' : 'Đã từ chối – huy hiệu hoàn lại cho con'); return; }
+  if (d.act === 'hhBonus'){ const n = Math.round(+((document.getElementById('hhbN') || {}).value || 0)), why = ((document.getElementById('hhbW') || {}).value || '').trim();
+    if (!n || !why){ toast('Nhập số huy hiệu (khác 0) và lý do'); return; }
+    await hhSave({bonus: {['b' + Date.now().toString(36)]: {week: d.mon, n, why, at: new Date().toISOString()}}}); toast(n > 0 ? `Đã thưởng con +${n}` : `Đã trừ ${n}`); return; }
+  if (d.act === 'hhBonusDel'){ if (confirm('Xoá dòng thưởng / trừ này?')) await hhSave({bonus: {[d.id]: null}}); return; }
+  if (d.act === 'hhCatAdd'){ HHB.cat.push({id: 'r' + Date.now().toString(36), em: '🎁', n: '', cost: 5, perWeek: 1}); render(); return; }
+  if (d.act === 'hhCatDel'){ HHB.cat.splice(+d.i, 1); render(); return; }
+  if (d.act === 'hhCatSave'){ const c = HHB.cat.filter(x => String(x.n || '').trim() && +x.cost > 0).map(x => ({id: x.id, em: x.em || '🎁', n: String(x.n).trim(), cost: +x.cost, perWeek: +x.perWeek || 0, ...(x.off ? {off: true} : {})}));
+    if (!c.length){ toast('Danh mục trống'); return; } HHB.cat = null; await hhSave({catalog: c}); toast('Đã lưu danh mục phần thưởng – gửi con trong ~1 phút'); return; }
+  if (d.act === 'hhDay'){ const od = new Set(HH.conf(hhR()).openDays), v = +d.d; if (od.has(v)) od.delete(v); else od.add(v); await hhSave({openDays: [...od].sort()}); return; }
+}
+
+/*HH:BEGIN*/
+/* ============ HUY HIEU TUAN + DOI THUONG (ba 1/12) ============
+   DUNG CHUNG cho app ba va app con – sua O DAY (hoc-tap-6a14-ba/app/chung/huy-hieu.js) roi chay
+   tools/huy-hieu/dong-bo.py (chep vao app con hoc-tap/index.html; app ba lay qua patch_ba.py).
+   Dau vao giong nhau o 2 app: ke-hoach/<ngay>.json (plans) + su kien con-ghi (evs) + cau hinh ba (R = chung.rewards).
+   - Moi tuan (T2–CN) con kiem toi da ~23 huy hieu tu dong + ba thuong them (R.bonus).
+   - Huy hieu khong het han: so du = tong da kiem – da doi (dang cho ba duyet cung tinh la da tru).
+   - Con doi thuong: su kien 'redeem' {rid, name, em, cost}; huy: 'redeemCancel' {ref}. Ba duyet: R.dec[idSuKien] = {st:'ok'|'no'|'cancel', note, at}.
+   - App ba chep moi phieu vao R.log[idSuKien] = {rid, name, em, cost, day, at} (giu vinh vien, app con chi tai con-ghi 30 ngay).
+   - Tuan da qua: app ba chot vao R.weeks[thu2] = {auto, items, at} -> 2 app dung ban chot (khong doi khi ke hoach cu het han). */
+const HH = (() => {
+  const p2 = n => String(n).padStart(2, '0');
+  const iso = d => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
+  const pd = s => { const [y, m, d] = String(s).split('-').map(Number); return new Date(y, m - 1, d); };
+  const add = (s, n) => { const d = pd(s); d.setDate(d.getDate() + n); return iso(d); };
+  const dw = s => pd(s).getDay();
+  const mondayOf = s => add(s, -((dw(s) + 6) % 7));
+  const START = '2026-11-30', EARLY_H = 17;
+  const RULES = [
+    {k: 'tron',  em: '🎯', n: 'Ngày trọn vẹn',   d: 'Trong ngày làm xong (✓/◯) mọi bài phải nộp đến buổi học kế tiếp', max: 6},
+    {k: 'som',   em: '⏰', n: 'Xong trước 5 giờ', d: 'Ngày trọn vẹn và xong trước 17:00', max: 6},
+    {k: 'benbi', em: '🔥', n: 'Bền bỉ',          d: 'Có học (đánh dấu, tự dò, đọc, nhập bài) 6 ngày trong tuần', max: 1, need: 6},
+    {k: 'thuky', em: '📘', n: 'Thư ký lớp',      d: 'Nhập bài đã học 5 ngày trong tuần', max: 1, need: 5},
+    {k: 'mot',   em: '📖', n: 'Mọt sách',        d: 'Đọc xong 4 phần kiến thức', max: 1, need: 4},
+    {k: 'tudo',  em: '✔️', n: 'Tự dò chuẩn',     d: 'Kiểm tra kết quả lượt 1 đúng từ 80% (mỗi bài 1 huy hiệu)', max: 3},
+    {k: 'onbai', em: '🎓', n: 'Ôn bài giỏi',     d: 'Bài ôn điện tử lần 1 đạt từ 80% (mỗi bài 1 huy hiệu)', max: 2},
+    {k: 'trano', em: '🧹', n: 'Trả nợ',          d: 'Cứ làm xong 2 bài nợ = 1 huy hiệu', max: 2, per: 2},
+    {k: 'trung', em: '🦉', n: 'Trung thực',      d: 'Dám đánh ◯ / ✗ khi chưa chắc (2 lần)', max: 1, need: 2}
+  ];
+  const AUTO_MAX = RULES.reduce((n, r) => n + r.max, 0);
+  // Phan thuong mac dinh (ba sua trong app ba, muc Tuan -> Doi thuong). perWeek: so lan doi toi da moi tuan (0 = khong gioi han)
+  const CATALOG = [
+    {id: 'tv30',   em: '📺', n: '30 phút xem TV / điện thoại', cost: 4,  perWeek: 3},
+    {id: 'game30', em: '🎮', n: '30 phút chơi game',           cost: 5,  perWeek: 2},
+    {id: 'tien10', em: '💵', n: '10.000đ tiền tiêu vặt',        cost: 5,  perWeek: 2},
+    {id: 'khuya',  em: '🌙', n: 'Thức khuya thêm 30 phút (T7/CN)', cost: 6, perWeek: 1},
+    {id: 'kem',    em: '🍦', n: 'Đi ăn kem / trà sữa',          cost: 8,  perWeek: 1},
+    {id: 'sach',   em: '📚', n: 'Chọn 1 cuốn truyện / sách',    cost: 12, perWeek: 1},
+    {id: 'phim',   em: '🎬', n: 'Vé xem phim',                  cost: 15, perWeek: 1},
+    {id: 'qua',    em: '🎁', n: 'Món quà nhỏ tự chọn (≤ 100.000đ)', cost: 20, perWeek: 1},
+    {id: 'choi',   em: '🎢', n: 'Vé đi chơi khu vui chơi',      cost: 30, perWeek: 0}
+  ];
+  const OPEN_DAYS = [6, 0];   // mac dinh: doi thuong vao T7, CN
+  const DN = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
+  const fmt = s => `${DN[dw(s)]} ${pd(s).getDate()}/${pd(s).getMonth() + 1}`;
+  const ids = t => [t.id, t.fromV, ...(t.fromIds || [])].filter(Boolean);
+  const tasksOf = p => (p && p.groups ? p.groups.flatMap(g => (g.tasks || []).map(t => ({...t, subject: t.subject || g.subject}))) : []);
+  const DONE = ['ok', 'unsure'];
+  function conf(R){
+    R = R || {};
+    const catalog = (Array.isArray(R.catalog) && R.catalog.length ? R.catalog : CATALOG).filter(x => x && x.id && !x.off);
+    const clean = o => Object.fromEntries(Object.entries(o || {}).filter(([, v]) => v));
+    return {start: R.start || START, catalog, bonus: clean(R.bonus), dec: clean(R.dec), weeks: clean(R.weeks), log: clean(R.log), openDays: Array.isArray(R.openDays) ? R.openDays : OPEN_DAYS};
+  }
+  // ---- 1 tuan: tinh tu ke hoach + su kien ----
+  function week(mon, plans, evs){
+    const days = [0, 1, 2, 3, 4, 5, 6].map(i => add(mon, i)), end = days[6], inW = d => d >= mon && d <= end;
+    const marks = evs.filter(e => e.type === 'mark').sort((a, b) => String(a.at).localeCompare(String(b.at)));
+    const lastMark = (t, from, upTo) => { const I = ids(t); let r = null; marks.forEach(e => { if (e.day >= from && e.day <= upTo && I.includes(e.taskId)) r = e; }); return r; };
+    const E = evs.filter(e => inW(e.day));
+    const got = {}, why = {}; RULES.forEach(r => { got[r.k] = 0; why[r.k] = []; });
+    // Theo ngay
+    days.forEach(d => {
+      const p = plans[d]; if (!p) return;
+      const nx = add(d, dw(add(d, 1)) === 0 ? 2 : 1);
+      const req = tasksOf(p).filter(t => { const due = (t.snap && t.snap.due) || t.due || ''; return due && due <= nx && t.status !== 'dropped'; });
+      if (!req.length) return;
+      let all = true, nToday = 0, lastAt = '';
+      req.forEach(t => { const m = lastMark(t, '0000', d), ok = m ? DONE.includes(m.mark) : ['done', 'review'].includes(t.status);
+        if (!ok) all = false; else if (m && m.day === d){ nToday++; if (m.at > lastAt) lastAt = m.at; } });
+      if (all && nToday){ got.tron++; why.tron.push(fmt(d));
+        if (new Date(lastAt).getHours() < EARLY_H){ got.som++; why.som.push(fmt(d)); } }
+    });
+    // Theo tuan
+    const dset = f => new Set(E.filter(f).map(e => e.day));
+    const act = dset(e => (e.type === 'mark' && e.mark) || ['check', 'quiz', 'read', 'progress'].includes(e.type));
+    got.benbi = act.size; why.benbi = [act.size + ' ngày'];
+    const prog = dset(e => e.type === 'progress');
+    got.thuky = prog.size; why.thuky = [prog.size + ' ngày'];
+    const rd = new Set(E.filter(e => e.type === 'read').map(e => e.kid || e.text));
+    got.mot = rd.size; why.mot = [rd.size + ' phần'];
+    const seenK = new Set();
+    E.filter(e => e.type === 'check' && +e.attempt === 1 && +e.max >= 3 && +e.got >= 0.8 * +e.max).forEach(e => { const k = e.keyId + '|' + (e.text || ''); if (seenK.has(k)) return; seenK.add(k); got.tudo++; why.tudo.push((e.subject || '') + ' ' + (e.lesson || '') + ` (${e.got}/${e.max})`); });
+    const seenQ = new Set();
+    E.filter(e => e.type === 'quiz' && +e.attempt === 1 && +e.max > 0 && +e.got >= 0.8 * +e.max).forEach(e => { if (seenQ.has(e.quizId)) return; seenQ.add(e.quizId); got.onbai++; why.onbai.push((e.subject || '') + ` (${e.got}/${e.max})`); });
+    const debt = new Map();
+    days.forEach(d => tasksOf(plans[d]).forEach(t => { if (t.tag === 'nợ' || t.backlog || (t.snap && t.snap.backlog)){ const k = ids(t).join('|'); if (![...debt.keys()].some(x => x.split('|').some(i => ids(t).includes(i)))) debt.set(k, t); } }));
+    let nDebt = 0; debt.forEach(t => { const m = lastMark(t, mon, end); if (m && DONE.includes(m.mark)){ nDebt++; why.trano.push(t.subject + ': ' + String((t.snap && t.snap.content) || t.text || '').slice(0, 40)); } });
+    got.trano = nDebt;
+    const hon = E.filter(e => e.type === 'mark' && ['unsure', 'no'].includes(e.mark)).length;
+    got.trung = hon; why.trung = [hon + ' lần'];
+    // quy doi ra huy hieu
+    const items = RULES.map(r => { const v = got[r.k], n = r.need ? (v >= r.need ? 1 : 0) : r.per ? Math.floor(v / r.per) : v;
+      return {k: r.k, em: r.em, n: r.n, d: r.d, max: r.max, got: Math.min(r.max, n), v, need: r.need || r.per || 1, why: why[r.k]}; });
+    return {mon, items, auto: items.reduce((s, x) => s + x.got, 0)};
+  }
+  // ---- so cai: cac tuan tu ngay bat dau, phan thuong da doi ----
+  function ledger(plans, evs, R0, today){
+    const R = conf(R0), T = today || iso(new Date()), cur = mondayOf(T), weeks = [];
+    for (let m = mondayOf(R.start); m <= cur; m = add(m, 7)){
+      const fin = R.weeks[m];
+      const w = fin && fin.items ? {mon: m, items: RULES.map(r => { const g = fin.items[r.k] || 0; return {k: r.k, em: r.em, n: r.n, d: r.d, max: r.max, got: g, v: g, why: []}; }).concat(Object.keys(fin.items).filter(k => !RULES.some(r => r.k === k)).map(k => ({k, em: '🏅', n: k, d: '', max: fin.items[k], got: fin.items[k], why: []}))), auto: fin.auto, final: true} : week(m, plans, evs);
+      w.bonus = Object.entries(R.bonus).filter(([, b]) => b.week === m).map(([id, b]) => ({id, n: +b.n || 0, why: b.why || '', at: b.at || ''}));
+      w.total = w.auto + w.bonus.reduce((s, b) => s + b.n, 0);
+      weeks.push(w);
+    }
+    const cancel = new Set(evs.filter(e => e.type === 'redeemCancel').map(e => e.ref));
+    const all = new Map(); Object.entries(R.log).forEach(([id, x]) => all.set(id, {...x, id, type: 'redeem'}));   // ban ba luu (con-ghi cu qua 30 ngay app con khong tai nua)
+    evs.filter(e => e.type === 'redeem').forEach(e => all.set(e.id, e));
+    const redeems = [...all.values()].filter(e => e.day >= R.start).map(e => {
+      const dc = R.dec[e.id]; const st = dc ? dc.st : cancel.has(e.id) ? 'cancel' : 'wait';
+      return {...e, st, note: dc ? dc.note || '' : '', decAt: dc ? dc.at || '' : ''};
+    }).sort((a, b) => String(b.at).localeCompare(String(a.at)));
+    const earned = weeks.reduce((s, w) => s + w.total, 0);
+    const spent = redeems.filter(x => ['wait', 'ok'].includes(x.st)).reduce((s, x) => s + (+x.cost || 0), 0);
+    return {R, weeks, cur: weeks[weeks.length - 1] || week(cur, plans, evs), earned, spent, balance: earned - spent, redeems, wait: redeems.filter(x => x.st === 'wait')};
+  }
+  // Con doi duoc khong? -> '' neu duoc, nguoc lai ly do
+  function canRedeem(L, item, today){
+    const T = today || iso(new Date()), mon = mondayOf(T);
+    if (!L.R.openDays.includes(dw(T))) return 'Đổi thưởng vào ' + L.R.openDays.map(w => DN[w]).join(', ');
+    if (L.balance < +item.cost) return `Còn thiếu ${+item.cost - L.balance} huy hiệu`;
+    if (+item.perWeek){ const n = L.redeems.filter(x => x.rid === item.id && x.day >= mon && ['wait', 'ok'].includes(x.st)).length; if (n >= +item.perWeek) return `Tuần này đã đổi ${n}/${item.perWeek} lần`; }
+    return '';
+  }
+  // App ba chot cac tuan da qua (tra ve {thu2: ban chot} can ghi)
+  function toFinalize(plans, evs, R0, today){
+    const R = conf(R0), cur = mondayOf(today || iso(new Date())), out = {};
+    for (let m = mondayOf(R.start); m < cur; m = add(m, 7)){
+      if (R.weeks[m]) continue;
+      const w = week(m, plans, evs); out[m] = {auto: w.auto, items: Object.fromEntries(w.items.map(x => [x.k, x.got])), at: new Date().toISOString()};
+    }
+    return out;
+  }
+  return {RULES, AUTO_MAX, CATALOG, OPEN_DAYS, START, week, ledger, canRedeem, toFinalize, mondayOf, conf, fmt, add};
+})();
+/*HH:END*/
 
 /* ============ KET NOI ============ */
 async function loadKeys(){
