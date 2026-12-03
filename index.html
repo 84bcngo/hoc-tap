@@ -896,7 +896,7 @@ function ktOf(t){
 }
 // Chi kiem tra dung cac cau da giao trong bai: "cau 3.19, 3.21" / "3.9–3.12" / "lam lai cau sai 3.21a". Khong ghi cau nao -> ca bai.
 function ktScope(t, kt){
-  const txt = String((t.snap && t.snap.content) || t.text || ''), i = txt.search(/câu|bài tập/i), tail = i >= 0 ? txt.slice(i) : '';
+  const txt = String((t.snap && t.snap.content) || t.text || ''), i = txt.search(kt.subject === 'Văn' ? /câu|bài tập|làm\s/i : /câu|bài tập/i), tail = i >= 0 ? txt.slice(i) : '';
   const want = new Set();
   tail.replace(/(\d+\.\d+)([a-h])?(?:\s*[–-]\s*(\d+\.\d+))?/g, (m, a, sub, b) => {
     if (b && !sub){ const [p, x] = a.split('.').map(Number), y = +b.split('.')[1]; for (let k = x; k <= y; k++) want.add(p + '.' + k); }
