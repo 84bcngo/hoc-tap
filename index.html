@@ -851,7 +851,7 @@ function quizResultHTML(qz, ev, n){
       </div></div>
     ${X ? `<p class="small" style="margin:10px 0 0">🔎 Mỗi câu có <mark class="kwm">từ khóa</mark> được tô vàng trong đề và dòng 🔑 giải thích vì sao chọn đáp án đó. Tối con mở lại trang này để dò cùng ba.</p>` : ''}
     <div class="actions">${(ev.wrong || []).length ? `<button class="btn" data-act="qRetry">🔁 Làm lại ${ev.wrong.length} câu sai</button>` : '<span class="ok-note">Không còn câu trắc nghiệm nào sai 🎉</span>'}<button class="btn line" data-act="qAgain">↺ Làm lại cả bài</button>${S.qOpen && S.qOpen.ontap ? '<button class="btn soft" data-tab="ontap">📖 Đọc lại kiến thức</button>' : '<button class="btn soft" data-tab="know">💡 Xem lại kiến thức</button>'}</div></div>
-    ${qz.sections.map(s => `<section class="qsec"><h3 class="qst">${esc(s.title)}</h3><div class="qlist">${s.qs.map(q => {
+    ${qz.sections.map(s => `<section class="qsec"><h3 class="qst">${esc(s.title)}</h3>${s.passage ? `<div class="passage" style="position:static;max-height:none;margin-bottom:10px">${esc(s.passage)}</div>` : ''}<div class="qlist">${s.qs.map(q => {
       const d = det[q.id], tx = tq.find(t => t.qid === q.id);
       if (q.type === 'text' && tx){ const g = gs[q.id];
         return `<div class="qcard ${g === 'dat' ? 'good' : g === 'chua' ? 'bad' : 'wait'}"><div class="qlab"><b>${esc(q.label)}</b> ${g === 'dat' ? '<span class="chip" style="background:var(--ok);color:#fff">Ba chấm: Đạt</span>' : g === 'chua' ? '<span class="chip" style="background:var(--no);color:#fff">Ba chấm: Chưa đạt</span>' : `<span class="chip" style="background:var(--mid-soft);color:var(--mid)">Máy dò được ${tx ? tx.hits : 0}/${tx ? tx.need : '?'} ý chính · chờ ba chấm</span>`}</div>
