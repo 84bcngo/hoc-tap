@@ -132,6 +132,13 @@ h1,h2,h3{font-family:var(--f-disp);line-height:1.15;margin:0}
 .exam .cd small{display:block;font:600 10px var(--f-body);margin-top:2px}
 
 /* ---- kien thuc ---- */
+.knowq{margin-top:8px;padding:8px 12px;border-radius:12px;background:var(--violet-soft);font-size:14px}
+.otl{display:flex;flex-direction:column;gap:6px}.otrow{display:grid;grid-template-columns:110px 1fr auto;gap:10px;align-items:baseline;padding:6px 0;border-top:1px dashed var(--line)}.otrow.past{opacity:.5}
+.otgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:16px;margin-top:16px}
+.otcard{background:var(--card);border:2px solid var(--line);border-radius:var(--r-lg);overflow:hidden}.otcard header{padding:12px 16px}.otcard header h3{font-size:18px;font-weight:700}
+.otb{padding:10px 16px 14px;display:flex;flex-direction:column;gap:8px}.otk h4{font-size:15px;margin:12px 0 4px}.otk ul{list-style:none;margin:0;padding:0}.otk li{padding:6px 0 6px 24px;position:relative;border-top:1px dashed var(--line);font-size:14px}.otk li:before{content:"–";position:absolute;left:6px;color:var(--muted)}.otk li.star:before{content:"⭐";left:0;font-size:12px}
+.otm{margin:0;padding-left:20px;font-size:14px}.otm li{padding:6px 0;border-top:1px dashed var(--line);cursor:pointer}.otm .ans{margin-top:4px;padding:6px 10px;border-radius:10px;background:var(--ok-soft)}.otm .ans.hid{background:var(--paper);color:var(--muted);font-style:italic}
+@media (max-width:560px){.otrow{grid-template-columns:1fr}.otgrid{grid-template-columns:1fr}}
 .kgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:16px}
 .kcard{background:var(--card);border:2px solid var(--line);border-radius:var(--r-lg);overflow:hidden;display:flex;flex-direction:column}
 .kcard header{padding:12px 16px}
@@ -397,13 +404,13 @@ const S = {
   queue: ls.get(QUEUE_KEY, []),   // su kien chua gui
   sent: ls.get(SENT_KEY, {}),     // ba 30/11: su kien DA gui nhung chua thay trong ban tai ve (GitHub co the tra ban cu vai giay–phut) -> van hien
   loaded: false, loadErr: '', syncState: 'ok', lastSync: '',
-  ans: {}, quizzes: {}, grades: {}, qOpen: null, qMode: '', qConfirm: false, kt: {}, kOpen: null, kConfirm: false, kRedo: false,
+  ans: {}, quizzes: {}, grades: {}, ontap: {}, otLich: null, otOpen: '', otMemo: {}, qOpen: null, qMode: '', qConfirm: false, kt: {}, kOpen: null, kConfirm: false, kRedo: false,
   ba: {}, bsha: {}, chatDraft: '', chatSeen: ls.get('goc-hoc-tap-chat-seen', ''),
   quiz: {}, reveal: {}, rPick: '', toast: '', prog: {}, nt: {subject: '', content: '', source: 'V', due: ''}, note: '', setupErr: '', busy: false
 };
 // Ban tam de mo app khi mat mang
-(() => { const c = ls.get(CACHE_KEY, null); if (c){ S.plans = c.plans || {}; S.common = c.common || null; S.remote = c.remote || {}; S.quizzes = c.quizzes || {}; S.grades = c.grades || {}; S.kt = c.kt || {}; } })();
-const saveCache = () => { const keep = {}; Object.keys(S.plans).sort().slice(-12).forEach(k => keep[k] = S.plans[k]); ls.set(CACHE_KEY, {plans: keep, common: S.common, remote: S.remote, quizzes: S.quizzes, grades: S.grades, kt: S.kt}); };
+(() => { const c = ls.get(CACHE_KEY, null); if (c){ S.plans = c.plans || {}; S.common = c.common || null; S.remote = c.remote || {}; S.quizzes = c.quizzes || {}; S.grades = c.grades || {}; S.kt = c.kt || {}; S.ontap = c.ontap || {}; S.otLich = c.otLich || null; Object.values(S.ontap).forEach(o => S.quizzes[o.id] = o); } })();
+const saveCache = () => { const keep = {}; Object.keys(S.plans).sort().slice(-12).forEach(k => keep[k] = S.plans[k]); ls.set(CACHE_KEY, {plans: keep, common: S.common, remote: S.remote, quizzes: S.quizzes, grades: S.grades, kt: S.kt, ontap: S.ontap, otLich: S.otLich}); };
 
 /* ============ GITHUB ============ */
 const b64 = s => { const b = new TextEncoder().encode(s); let o = ''; for (let i = 0; i < b.length; i += 0x8000) o += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000)); return btoa(o); };
@@ -422,9 +429,17 @@ async function getJSON(path){ const m = await api(path, {allow404: true}); if (!
 async function listDir(dir){ return (await api(dir, {allow404: true})) || []; }
 
 /* ============ NAP DU LIEU ============ */
+// Ba 3/12: muc On tap HK-I – on-tap/HK1/<mon>.json (kien thuc + bai tu kiem tra tong hop, lam lai khong gioi han) + _lich.json (lich thi, buoi on)
+async function loadOntap(files){
+  await Promise.all(files.filter(f => /\.json$/.test(f.name)).map(async f => {
+    if (f.name === '_lich.json'){ if (S.otLich && S.otLich._sha === f.sha) return; const g = await getJSON('on-tap/HK1/' + f.name); if (g.obj){ g.obj._sha = g.sha; S.otLich = g.obj; } return; }
+    const id = 'ontap-HK1-' + f.name.replace(/\.json$/, ''); if (S.ontap[id] && S.ontap[id]._sha === f.sha) return;
+    const g = await getJSON('on-tap/HK1/' + f.name); if (g.obj){ g.obj._sha = g.sha; S.ontap[g.obj.id] = g.obj; S.quizzes[g.obj.id] = g.obj; } }));
+}
 async function loadAll(){
   const T = today(), days = [T, addDays(T, 1)];
-  const [kh, cg, common, bo, cb, kt] = await Promise.all([listDir('ke-hoach'), listDir('con-ghi'), getJSON('chung/chung.json'), listDir('bai-on'), listDir('cham-bai'), listDir('kiem-tra')]);
+  const [kh, cg, common, bo, cb, kt, ot] = await Promise.all([listDir('ke-hoach'), listDir('con-ghi'), getJSON('chung/chung.json'), listDir('bai-on'), listDir('cham-bai'), listDir('kiem-tra'), listDir('on-tap/HK1')]);
+  await loadOntap(ot);
   await Promise.all(kt.filter(f => /\.json$/.test(f.name)).map(async f => { const id = f.name.replace(/\.json$/, ''); if (S.kt[id] && S.kt[id]._sha === f.sha) return; const g = await getJSON('kiem-tra/' + f.name); if (g.obj){ g.obj._sha = g.sha; S.kt[id] = g.obj; } }));
   await loadBa();
   await Promise.all(bo.filter(f => /\.json$/.test(f.name)).map(async f => { const id = f.name.replace(/\.json$/, ''); if (S.quizzes[id] && S.quizzes[id]._sha === f.sha) return; const g = await getJSON('bai-on/' + f.name); if (g.obj){ g.obj._sha = g.sha; S.quizzes[id] = g.obj; } }));
@@ -770,7 +785,7 @@ function gradeQuiz(qz, A){
   });
   return {got, max, textN, per, sec};
 }
-function quizAttempts(id){ return allEvents().filter(e => e.type === 'quiz' && e.quizId === id); }
+function quizAttempts(id){ return allEvents().filter(e => (e.type === 'quiz' || e.type === 'ontap') && e.quizId === id); }
 const quizFor = t => t && t.snap && t.snap.keyId && !t.snap.noQuiz && S.quizzes[t.snap.keyId] ? S.quizzes[t.snap.keyId] : null;   // noQuiz: phan lam vao vo (vd Toan tu luan)
 function quizBtnHTML(t, day){
   const qz = quizFor(t); if (!qz) return '';
@@ -788,7 +803,7 @@ function viewQuiz(evs){
   const D = quizDraft(qz.id), qs = qAll(qz);
   const done = qs.filter(q => answered(q, D.a[q.id])).length;
   const head = `<div class="panel quizhead" style="margin-top:20px;${sjStyle(qz.subject)}">
-      <button class="btn line" data-tab="home" style="float:right">← Về Hôm nay</button>
+      ${o.ontap ? '<button class="btn line" data-tab="ontap" style="float:right">← Về Ôn tập HK-I</button>' : '<button class="btn line" data-tab="home" style="float:right">← Về Hôm nay</button>'}
       <div class="small" style="font-weight:700">${ic(qz.subject)} ${esc(qz.subject)} · ${qs.length} câu</div>
       <h2>${esc(qz.title)}</h2><p class="small" style="margin:6px 0 0">${esc(qz.intro)}</p>
       ${mode === 'do' ? `<div class="bar" style="margin-top:10px;background:rgba(255,255,255,.7)"><i style="width:${pct(done, qs.length)}%"></i></div><div class="small" style="margin-top:4px">Đã làm ${done}/${qs.length} câu${D.locked.length ? ` · làm lại ${qs.length - D.locked.length} câu sai` : ''}</div>` : ''}
@@ -822,6 +837,8 @@ function quizResultHTML(qz, ev, n){
   const tq = (ev.texts || []);
   const tDone = tq.filter(t => gs[t.qid]).length;
   let X = null; if (qz.explain){ try{ X = unhide(qz.sec); }catch(e){} }   // ba 2/11: bai co giai thich day du sau khi nop
+  let KN = {}; try{ KN = unhide(qz.sec).know || {}; }catch(e){}   // ba 3/12: kien thuc can co de kiem chung lai, hien duoi tung cau
+  const knH = q => KN[q.id] ? `<div class="knowq">📘 <b>Kiến thức cần nhớ:</b> ${esc(KN[q.id])}</div>` : '';
   const hlP = (txt, hl) => { let s = esc(txt); (hl || []).slice().sort((a, b) => b.length - a.length).forEach(w => { const e = esc(w).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); s = s.replace(new RegExp('(^|[^\\p{L}])(' + e + ')(?![\\p{L}])', 'giu'), '$1<mark class="kwm">$2</mark>'); }); return s; };
   const rightOf = q => { const a = X.ans[q.id]; return (Array.isArray(a) ? a : [a]).map(k => k + '. ' + ((q.opts.find(x => x.k === k) || {}).t || '')).join(' / '); };
   const explainHTML = q => { const k = (X.kw || {})[q.id] || {}; return `<div class="explain"><div><b>Đáp án:</b> ${esc(rightOf(q))}</div>${k.kw ? `<div class="kwline">🔑 <b>Từ khóa:</b> ${esc(k.kw)}</div>` : ''}${X.why[q.id] ? `<div class="small">💡 <b>Vì sao:</b> ${esc(X.why[q.id])}</div>` : ''}</div>`; };
@@ -833,18 +850,18 @@ function quizResultHTML(qz, ev, n){
         ${G.comment ? `<p class="small"><b>Ba nhận xét:</b> ${esc(G.comment)}</p>` : ''}
       </div></div>
     ${X ? `<p class="small" style="margin:10px 0 0">🔎 Mỗi câu có <mark class="kwm">từ khóa</mark> được tô vàng trong đề và dòng 🔑 giải thích vì sao chọn đáp án đó. Tối con mở lại trang này để dò cùng ba.</p>` : ''}
-    <div class="actions">${(ev.wrong || []).length ? `<button class="btn" data-act="qRetry">🔁 Làm lại ${ev.wrong.length} câu sai</button>` : '<span class="ok-note">Không còn câu trắc nghiệm nào sai 🎉</span>'}<button class="btn line" data-act="qAgain">↺ Làm lại cả bài</button><button class="btn soft" data-tab="know">💡 Xem lại kiến thức</button></div></div>
+    <div class="actions">${(ev.wrong || []).length ? `<button class="btn" data-act="qRetry">🔁 Làm lại ${ev.wrong.length} câu sai</button>` : '<span class="ok-note">Không còn câu trắc nghiệm nào sai 🎉</span>'}<button class="btn line" data-act="qAgain">↺ Làm lại cả bài</button>${S.qOpen && S.qOpen.ontap ? '<button class="btn soft" data-tab="ontap">📖 Đọc lại kiến thức</button>' : '<button class="btn soft" data-tab="know">💡 Xem lại kiến thức</button>'}</div></div>
     ${qz.sections.map(s => `<section class="qsec"><h3 class="qst">${esc(s.title)}</h3><div class="qlist">${s.qs.map(q => {
       const d = det[q.id], tx = tq.find(t => t.qid === q.id);
       if (q.type === 'text' && tx){ const g = gs[q.id];
         return `<div class="qcard ${g === 'dat' ? 'good' : g === 'chua' ? 'bad' : 'wait'}"><div class="qlab"><b>${esc(q.label)}</b> ${g === 'dat' ? '<span class="chip" style="background:var(--ok);color:#fff">Ba chấm: Đạt</span>' : g === 'chua' ? '<span class="chip" style="background:var(--no);color:#fff">Ba chấm: Chưa đạt</span>' : `<span class="chip" style="background:var(--mid-soft);color:var(--mid)">Máy dò được ${tx ? tx.hits : 0}/${tx ? tx.need : '?'} ý chính · chờ ba chấm</span>`}</div>
           <div class="qp">${esc(q.prompt)}</div><div class="yours"><b>Con viết:</b> ${esc(tx ? tx.text : '') || '<i>(bỏ trống)</i>'}</div>
-          <div class="model"><b>Gợi ý đáp án:</b> ${esc(tx ? tx.model : '')}</div></div>`; }
+          <div class="model"><b>Gợi ý đáp án:</b> ${esc(tx ? tx.model : '')}</div>${knH(q)}</div>`; }
       const ok = !d;
       return `<div class="qcard ${ok ? 'good' : 'bad'}"><div class="qlab"><b>${esc(q.label)}</b> ${ok ? '<span class="chip" style="background:var(--ok-soft);color:var(--ok)">✓ Đúng</span>' : `<span class="chip" style="background:var(--no-soft);color:var(--no)">✗ ${d.got}/${d.max}</span>`}</div>
-        ${X && q.type === 'mcq' ? `<div class="qp">${hlP(q.prompt, ((X.kw || {})[q.id] || {}).hl)}</div>${ok ? '' : `<div class="yours"><b>Con chọn:</b> ${esc(d.yours || '(bỏ trống)')}</div>`}${explainHTML(q)}</div>` :
+        ${X && q.type === 'mcq' ? `<div class="qp">${hlP(q.prompt, ((X.kw || {})[q.id] || {}).hl)}</div>${ok ? '' : `<div class="yours"><b>Con chọn:</b> ${esc(d.yours || '(bỏ trống)')}</div>`}${explainHTML(q)}${knH(q)}</div>` :
         `<div class="qp">${esc(q.prompt)}</div>
-        ${ok ? '' : `<div class="yours"><b>${q.type === 'text' ? 'Con viết' : 'Con chọn'}:</b> ${esc(d.yours || '(bỏ trống)')}</div><div class="model"><b>Đáp án:</b> ${esc(d.right)}${d.why ? `<br><span class="small">${esc(d.why)}</span>` : ''}</div>`}</div>`}`;
+        ${ok ? (X && X.why[q.id] ? `<div class="explain"><div class="small">💡 <b>Vì sao:</b> ${esc(X.why[q.id])}</div></div>` : '') : `<div class="yours"><b>${q.type === 'text' ? 'Con viết' : 'Con chọn'}:</b> ${esc(d.yours || '(bỏ trống)')}</div><div class="model"><b>Đáp án:</b> ${esc(d.right)}${d.why ? `<br><span class="small">${esc(d.why)}</span>` : ''}</div>`}${knH(q)}</div>`}`;
     }).join('')}</div></section>`).join('')}`;
 }
 function submitQuiz(force){
@@ -865,11 +882,11 @@ function submitQuiz(force){
     if (p.text){ texts.push({qid: q.id, label: q.label, prompt: q.prompt, text: String(D.a[q.id] || '').trim(), hits: p.hits, need: p.need, model: sec.model[q.id]}); return; }
     if (!p.ok){ wrong.push(q.id); detail.push({qid: q.id, label: q.label, got: p.got, max: p.max, yours: show(q, D.a[q.id]), right: right(q), why: sec.why[q.id] || ''}); } });
   const mins = Math.max(1, Math.round((Date.now() - (D.start || Date.now())) / 60000));
-  const p = S.plans[o.day], t = findTask(planTasks(p), o.taskId);
-  const ev = addEvent({type: 'quiz', quizId: qz.id, taskId: t ? t.id : o.taskId, planDay: o.day, subject: qz.subject, title: qz.title, attempt: quizAttempts(qz.id).length + 1,
+  const p = S.plans[o.day], t = o.ontap ? null : findTask(planTasks(p), o.taskId);
+  const ev = addEvent({type: o.ontap ? 'ontap' : 'quiz', quizId: qz.id, taskId: t ? t.id : o.taskId, planDay: o.day, subject: qz.subject, title: qz.title, attempt: quizAttempts(qz.id).length + 1,
     got: R.got, max: R.max, textN: R.textN, wrong, detail, texts, min: mins, answers: D.a});
   // tu danh dau nhiem vu theo ket qua trac nghiem: >= 80% xong du · >= 50% chua chac · con lai chua lam duoc
-  if (t){ const r = R.max ? R.got / R.max : 1, mark = r >= 0.8 ? 'ok' : r >= 0.5 ? 'unsure' : 'no';
+  if (t && !o.ontap){ const r = R.max ? R.got / R.max : 1, mark = r >= 0.8 ? 'ok' : r >= 0.5 ? 'unsure' : 'no';
     if (markOf(t, allEvents()).mark !== mark) addEvent({type: 'mark', taskId: t.id, mark, planDay: o.day, subject: t.subject, text: t.text, snap: t.snap, auto: 'quiz'}); }
   delete S.ans[qz.id]; try{ localStorage.removeItem(draftKey(qz.id)); }catch(e){}
   S.qMode = 'result'; render(); window.scrollTo(0, 0);
@@ -1075,18 +1092,18 @@ function celebrate(){
   for (let i = 0; i < 46; i++){ const x = document.createElement('i'); x.style.left = Math.random()*100 + 'vw'; x.style.background = col[i % col.length]; x.style.animationDelay = Math.random()*0.5 + 's'; b.appendChild(x); }
   document.body.appendChild(b); setTimeout(() => b.remove(), 2400);
 }
-const NAV = [['add','✏️','Nhập bài'],['home','🏠','Hôm nay'],['know','💡','Kiến thức'],['tkb','🗓️','Lịch học'],['award','🏆','Thành tích'],['log','🕒','Nhật ký']];
+const NAV = [['add','✏️','Nhập bài'],['home','🏠','Hôm nay'],['know','💡','Kiến thức'],['tkb','🗓️','Lịch học'],['award','🏆','Thành tích'],['log','🕒','Nhật ký'],['ontap','📚','Ôn tập HK-I']];
 
 function renderNow(){
   const app = document.getElementById('app');
   if (!S.cfg.token){ app.innerHTML = viewSetup(); return; }
   const evs = allEvents(), name = S.cfg.name || 'Hạ An';
-  const views = {home: viewHome, know: viewKnow, add: viewAdd, tkb: viewTkb, award: viewAward, log: viewLog, quiz: viewQuiz, check: viewCheck};
+  const views = {home: viewHome, know: viewKnow, add: viewAdd, tkb: viewTkb, award: viewAward, log: viewLog, quiz: viewQuiz, check: viewCheck, ontap: viewOntap};
   const syncTxt = S.queue.length ? (S.syncState === 'err' ? `<span class="dot err"></span>Chưa gửi được ${S.queue.length} thao tác – app sẽ tự gửi lại` : '<span class="dot wait"></span>Đang gửi cho ba…') : `<span class="dot"></span>Đã đồng bộ ${S.lastSync || ''}`;
   app.innerHTML = `<div class="shell">
     <aside class="side">
       <div class="brand">${OWL(44)}<b>Góc học tập<br>6A14</b></div>
-      <nav class="nav" aria-label="Mục">${NAV.map(([k, i, n]) => `<button data-tab="${k}" aria-current="${S.tab === k || ((S.tab === 'quiz' || S.tab === 'check') && k === 'home') ? 'page' : 'false'}"><span class="ic">${i}</span>${n}</button>`).join('')}</nav>
+      <nav class="nav" aria-label="Mục">${NAV.map(([k, i, n]) => `<button data-tab="${k}" aria-current="${S.tab === k || (S.tab === 'quiz' && S.qOpen && S.qOpen.ontap ? k === 'ontap' : (S.tab === 'quiz' || S.tab === 'check') && k === 'home') ? 'page' : 'false'}"><span class="ic">${i}</span>${n}</button>`).join('')}</nav>
       <div class="owlbox">Tự làm trước, đánh dấu chỗ khó, rồi mới hỏi ba nhé!</div>
     </aside>
     <main class="main">
@@ -1212,6 +1229,43 @@ function viewKnow(evs){
     </article>`; }).join('')}</div>` : `<div class="panel"><div class="empty-state">${OWL(90)}<h3>Không có phần kiến thức nào cho buổi này</h3><p class="muted small">Con ôn lại vở ghi các môn có tiết ngày mai nhé.</p></div></div>`}`;
 }
 
+/* ---- ON TAP HK-I (ba 3/12) ----
+   Gom theo mon: lich thi + buoi on, KIEN THUC (doc, hoc thuoc; phan 1.2 che dap an de tu nho) va bai tu kiem tra tong hop 1.1 + 1.2 (lam lai khong gioi han). */
+function viewOntap(evs){
+  const T = today(), L = S.otLich, subs = Object.values(S.ontap).sort((a, b) => (a.exam || '').localeCompare(b.exam || '') || a.subject.localeCompare(b.subject));
+  const dleft = d => { const n = Math.round((pd(d) - pd(T)) / 864e5); return n > 1 ? `còn ${n} ngày` : n === 1 ? 'ngày mai' : n === 0 ? 'hôm nay' : 'đã thi'; };
+  const dd = d => `${DAYS[dow(d)]} ${fmt(d)}`;
+  const byDay = {}; ((L && L.exams) || []).forEach(x => (byDay[x.d] = byDay[x.d] || []).push(x));
+  const lichH = L ? `<div class="panel" style="margin-top:20px"><div class="ph"><h2>📅 ${esc(L.title || 'Lịch kiểm tra cuối kì I')}</h2></div>
+      ${L.note ? `<p class="small muted" style="margin-top:0">${esc(L.note)}</p>` : ''}
+      <div class="otl">${Object.keys(byDay).sort().map(d => `<div class="otrow ${d < T ? 'past' : ''}"><b>${dd(d)}</b><span>${byDay[d].map(x => `${ic(x.s)} ${esc(x.s)}${x.n ? ` <span class="small muted">(${esc(x.n)})</span>` : ''}`).join(' · ')}</span><span class="small muted">${dleft(d)}</span></div>`).join('')}</div></div>` : '';
+  const sessOf = sj => ((L && L.sessions) || []).filter(x => x.s === sj);
+  const card = o => {
+    const at = quizAttempts(o.id), last = at[at.length - 1], best = at.reduce((m, e) => Math.max(m, pct(e.got, e.max)), 0), open = S.otOpen === o.id;
+    const nq = qAll(o).length, ss = sessOf(o.subject);
+    let memo = []; try{ memo = o.memo ? unhide(o.memo) : []; }catch(e){}
+    const all = !!S.otMemo[o.id + '#all'];
+    const knowH = open ? `<div class="otk">${(o.know || []).map(s => `<section><h4>${esc(s.h)}</h4><ul>${s.pts.map(x => `<li class="${x.m ? 'star' : ''}">${esc(x.t)}${x.p ? ` <span class="small muted">(tr.${x.p})</span>` : ''}</li>`).join('')}</ul></section>`).join('')}
+        ${memo.length ? `<section><h4>✍️ Phần học thuộc (trả lời ngắn + vận dụng)</h4><p class="small muted" style="margin:0 0 6px">Đọc câu hỏi, tự nói đáp án rồi bấm vào câu để xem đáp án. <button class="btn line" style="padding:2px 10px;font-size:12px" data-act="otMemoAll" data-id="${esc(o.id)}" data-v="${all ? '0' : '1'}">${all ? '🙈 Che hết đáp án' : '👀 Hiện hết đáp án'}</button></p>
+          <ol class="otm">${memo.map((m, i) => { const sh = all || S.otMemo[o.id + '#' + i]; return `<li data-act="otMemo" data-k="${esc(o.id + '#' + i)}"><div>${esc(m.q)}</div><div class="${sh ? 'ans' : 'ans hid'}">${sh ? esc(m.a) : 'Bấm để xem đáp án'}</div></li>`; }).join('')}</ol></section>` : ''}</div>` : '';
+    return `<article class="otcard">
+      <header style="${sjStyle(o.subject)}"><div class="small" style="font-weight:700">${ic(o.subject)} ${esc(o.subject)}</div>
+        <h3>Thi ${o.exam ? dd(o.exam) : '?'} <span class="chip" style="background:rgba(255,255,255,.75)">${o.exam ? dleft(o.exam) : ''}</span></h3>
+        ${o.examNote ? `<div class="small">${esc(o.examNote)}</div>` : ''}</header>
+      <div class="otb">
+        ${ss.length ? `<div class="small"><b>Buổi ôn:</b> ${ss.map(x => `${x.p} – ${dd(x.d)}`).join(' · ')}</div>` : ''}
+        <div class="actions"><button class="btn ${open ? 'line' : 'soft'}" data-act="otOpen" data-id="${esc(o.id)}">${open ? '▲ Thu gọn kiến thức' : `📖 Kiến thức (${(o.know || []).length} phần${memo.length ? ' + học thuộc' : ''})`}</button>
+          <button class="btn ${last ? 'line' : 'hi'}" data-act="openQuiz" data-q="${esc(o.id)}" data-ot="1">${last ? '🔁 Tự kiểm tra lại' : '✍️ Tự kiểm tra'} (${nq} câu)</button></div>
+        <div class="small muted">${last ? `Đã làm ${at.length} lần · lần gần nhất <b>${last.got}/${last.max}</b> · cao nhất ${best}%` : 'Chưa làm lần nào – làm bao nhiêu lần cũng được.'}</div>
+        ${knowH}</div></article>`; };
+  const ready = new Set(subs.map(o => o.subject));
+  const wait = [...new Set(((L && L.sessions) || []).map(x => x.s))].filter(s => !ready.has(s));
+  return `${lichH}<div class="panel" style="margin-top:16px"><div class="ph"><h2>📚 Ôn tập HK-I theo môn</h2></div>
+      <p class="small muted" style="margin-top:0">Mỗi môn: đọc <b>Kiến thức</b> (dòng ⭐ cần học thuộc) rồi <b>Tự kiểm tra</b> – nộp xong app hiện đáp án và 📘 kiến thức dưới từng câu. Làm lại không giới hạn.</p></div>
+    ${subs.length ? `<div class="otgrid">${subs.map(card).join('')}</div>` : `<div class="panel"><div class="empty-state">${OWL(90)}<h3>Chưa có môn nào</h3><p class="muted small">Ba sẽ nạp đề cương từng môn khi thầy cô gửi.</p></div></div>`}
+    ${wait.length ? `<p class="small muted" style="margin:12px 4px">⏳ Chờ đề cương: ${wait.map(esc).join(', ')}</p>` : ''}`;
+}
+
 /* ---- NHAP BAI ---- */
 // Ba 11/11: chon bai tu muc luc (tranh go '9' ma app hieu nham Lich su / Dia li, So hoc / Hinh hoc)
 const LESSON_MAX = 5;
@@ -1330,6 +1384,7 @@ function viewLog(evs){
     : e.type === 'read' ? `📖 Đọc xong kiến thức – ${esc(e.text || '')}`
     : e.type === 'check' ? `✔ Kiểm tra kết quả <b>${esc(e.subject)}</b> ${esc(e.book || '')} – ${esc(e.title || '')}: ${e.got}/${e.max} ý đúng (lần ${e.attempt})`
     : e.type === 'quiz' ? `📤 Nộp bài ôn <b>${esc(e.subject)}</b>: ${e.got}/${e.max} ý đúng${e.textN ? ' · ' + e.textN + ' câu tự luận' : ''} (lần ${e.attempt})`
+    : e.type === 'ontap' ? `📚 Ôn tập HK-I <b>${esc(e.subject)}</b> – tự kiểm tra tổng hợp: ${e.got}/${e.max} ý đúng (lần ${e.attempt})`
     : e.type === 'redeem' ? `🎁 Xin đổi thưởng: <b>${esc(e.name || '')}</b> (🏅 ${esc(e.cost)})` : e.type === 'redeemCancel' ? '↩️ Huỷ phiếu đổi thưởng'
     : e.type === 'start' ? '▶️ Bắt đầu học' : e.type === 'finish' ? '🏁 Báo ba: con xong buổi chiều' : e.type === 'note' ? `💬 Nhắn ba: ${esc(e.text)}` : esc(e.type);
   return `<div class="panel" style="margin-top:20px"><div class="ph"><h2>Nhật ký thao tác</h2><span class="small muted">Ba xem được các dòng này kèm giờ</span></div>
@@ -1366,7 +1421,7 @@ app.addEventListener('click', async e => {
     case 'chatClose': S.chatOpen = false; render(); break;
     case 'chatQuick': S.chatDraft = d.v; S.chatFocus = true; render(); break;
     case 'chatSend': { const v = S.chatDraft.trim(); if (!v){ toast('Con viết tin nhắn trước nhé'); return; } addEvent({type: 'note', text: v}); S.chatDraft = ''; S.chatFocus = true; render(); break; }
-    case 'openQuiz': S.qOpen = {id: d.q, taskId: d.task, day: d.day}; S.qMode = ''; S.qConfirm = false; S.tab = 'quiz'; render(); window.scrollTo(0, 0); break;
+    case 'openQuiz': S.qOpen = {id: d.q, taskId: d.task, day: d.day || today(), ...(d.ot ? {ontap: true} : {})}; S.qMode = ''; S.qConfirm = false; S.tab = 'quiz'; render(); window.scrollTo(0, 0); break;
     case 'pick': { const D = quizDraft(S.qOpen.id); D.a[d.q] = d.v; saveDraft(S.qOpen.id); render(); break; }
     case 'tf': case 'cls': { const D = quizDraft(S.qOpen.id); D.a[d.q] = {...(D.a[d.q] || {}), [d.i]: d.v}; saveDraft(S.qOpen.id); render(); break; }
     case 'qSubmit': submitQuiz(!!d.force); break;
@@ -1376,6 +1431,9 @@ app.addEventListener('click', async e => {
     case 'ktBack': S.kConfirm = false; render(); break;
     case 'ktRedo': { const t = ktTask(); if (!t) return; const K = ktState(t), D = ktDraft(t); K.wrong1.forEach(id => delete D.a[id]); D.start = Date.now(); ktSave(t); S.kRedo = true; render(); window.scrollTo(0, 0); break; }
     case 'qBack': S.qConfirm = false; render(); break;
+    case 'otOpen': S.otOpen = S.otOpen === d.id ? '' : d.id; render(); break;
+    case 'otMemo': S.otMemo[d.k] = !S.otMemo[d.k]; render(); break;
+    case 'otMemoAll': { const on = d.v === '1'; Object.keys(S.otMemo).filter(k => k.startsWith(d.id + '#')).forEach(k => delete S.otMemo[k]); if (on) S.otMemo[d.id + '#all'] = true; render(); break; }
     case 'qRetry': { const at = quizAttempts(S.qOpen.id), last = at[at.length - 1]; const qz = S.quizzes[S.qOpen.id];
       const a = {...(last.answers || {})}; (last.wrong || []).forEach(id => delete a[id]);
       S.ans[qz.id] = {a, start: Date.now(), locked: qAll(qz).map(q => q.id).filter(id => !(last.wrong || []).includes(id))}; saveDraft(qz.id); S.qMode = 'do'; render(); window.scrollTo(0, 0); break; }

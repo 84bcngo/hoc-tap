@@ -3115,6 +3115,7 @@ function kidPanelHTML(day){
     : e.type === 'read' ? `📖 Đã đọc kiến thức – ${esc(e.text || '')}`
     : e.type === 'check' ? `✔ Tự kiểm tra kết quả <b>${esc(e.subject)}</b> ${esc(e.book || '')} – ${esc(e.title || '')} (lần ${e.attempt}): <b>${e.got}/${e.max}</b> ý đúng${Object.values(e.res || {}).some(v => v.r === 'wrong') ? ' · ' + Object.entries(e.res).filter(([k, v]) => v.r === 'wrong').map(([k]) => k).join(', ') + ' sai' : ''}`
     : e.type === 'quiz' ? quizLineHTML(e)
+    : e.type === 'ontap' ? `📚 Ôn tập HK-I <b>${esc(e.subject || '')}</b>: ${e.got}/${e.max} ý đúng (lần ${e.attempt})`
     : e.type === 'start' ? '▶️ Con bắt đầu học' : e.type === 'finish' ? `🏁 Con báo đã xong buổi học${e.text ? ' – ' + esc(e.text) : ''}`
     : e.type === 'note' ? `💬 Con nhắn ba: <b>${esc(e.text || '')}</b>` : e.type === 'redeem' ? `🎁 Con xin đổi thưởng: <b>${esc(e.name || '')}</b> (🏅 ${esc(e.cost)})` : e.type === 'redeemCancel' ? '↩️ Con huỷ phiếu đổi thưởng' : esc(e.type);
   const first = ev.find(e => e.type === 'mark'), last = [...ev].reverse().find(e => e.type === 'mark');
