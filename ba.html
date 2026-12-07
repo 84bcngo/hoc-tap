@@ -2987,6 +2987,18 @@ async function publishKid(){
   }catch(e){ GH.st.pubErr = 'Chưa giao được kế hoạch cho con (' + (e.detail || e.message) + ')'; console.error(e); schedulePublish(60000); }
   PUB.busy = false; render();
 }
+// ba 7/12: mot may khac con mo app ba BAN CU (truoc 1/12) va ghi de chung.json / ke-hoach (TKB cu, mat muc doi thuong).
+// Moi 2 phut so sha tren kho con voi ban app nay da gui; khac -> quen ban da nho, gui lai (pubFile doc ban tren kho, giong thi thoi).
+async function pubVerify(){
+  if (S.store !== 'gh' || GH.st.status !== 'ok' || PUB.busy || !Object.keys(PUB.last).length) return;
+  try{
+    const ls = [...(await GH.kidList('chung')).map(f => ['chung/' + f.name, f.sha]), ...(await GH.kidList('ke-hoach')).map(f => ['ke-hoach/' + f.name, f.sha])];
+    let n = 0;
+    ls.forEach(([p, sha]) => { if (PUB.last[p] && PUB.last[p].sha && PUB.last[p].sha !== sha){ delete PUB.last[p]; n++; } });
+    if (n){ GH.st.pubClash = (GH.st.pubClash || 0) + n; console.warn('pubVerify: ' + n + ' file cho con bi ghi de (app ba ban cu dang mo o may khac?) -> gui lai'); schedulePublish(1000); }
+  }catch(e){ console.warn('pubVerify', e); }
+}
+setInterval(pubVerify, 120000);
 const stamp0 = () => { const d = new Date(); return `${d.getHours()}:${String(d.getMinutes()).padStart(2,'0')}`; };
 
 /* ============ DOC SU KIEN CON GHI TREN APP HOC SINH ============ */
@@ -3140,7 +3152,7 @@ function kidPanelHTML(day){
     <h2>${ev.length ? ev.length + ' thao tác hôm ' + fmt(day) : 'Chưa có thao tác nào hôm ' + fmt(day)}</h2>
     ${first ? `<p class="small muted">Bắt đầu đánh dấu lúc <b>${tm(first)}</b> · lần cuối <b>${tm(last)}</b> (giờ máy của con)</p>` : ''}
     ${ev.length ? `<ul class="small" style="margin:8px 0 0;padding-left:18px">${ev.map(e => `<li><span class="muted">${tm(e)}</span> · ${line(e)}</li>`).join('')}</ul>` : ''}
-    <p class="small muted" style="margin-top:8px">Kế hoạch đã giao cho con: ${GH.st.pubAt ? 'lúc ' + GH.st.pubAt : 'đang chuẩn bị…'}${GH.st.pubErr ? ` · <b style="color:var(--p1)">${esc(GH.st.pubErr)}</b>` : ''} · Kiểm tra thao tác của con: ${GH.st.kidAt ? 'lúc ' + GH.st.kidAt : '…'} <button class="btn ghost" style="padding:2px 10px;font-size:12px" data-act="kidSync">🔄 Cập nhật ngay</button></p>
+    <p class="small muted" style="margin-top:8px">Kế hoạch đã giao cho con: ${GH.st.pubAt ? 'lúc ' + GH.st.pubAt : 'đang chuẩn bị…'}${GH.st.pubErr ? ` · <b style="color:var(--p1)">${esc(GH.st.pubErr)}</b>` : ''}${GH.st.pubClash ? ` · <b style="color:var(--p1)">⚠️ Có máy khác đang mở app ba BẢN CŨ và ghi đè kế hoạch của con (${GH.st.pubClash} lần) – tìm máy đó, tải lại trang (Ctrl+F5 / kéo xuống làm mới) hoặc đóng tab</b>` : ''} · Kiểm tra thao tác của con: ${GH.st.kidAt ? 'lúc ' + GH.st.kidAt : '…'} <button class="btn ghost" style="padding:2px 10px;font-size:12px" data-act="kidSync">🔄 Cập nhật ngay</button></p>
   </section>`;
 }
 // Nho khung "Xem bai lam" dang mo khi trang ve lai
