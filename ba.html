@@ -393,6 +393,11 @@ const PREP_V10 = {
   5:{items:'—',focus:'Toán – 2 tiết, Tiếng Anh, Văn'},
   6:{items:'Sách Tin học, Âm nhạc',focus:'KHTN – 2 tiết, Tin học, Âm nhạc'}
 };
+const ACTIVITIES = [   // {d, from, to, n, em} – chi nhung ngay ba bao (ba 9/12: co vua tuan nay + tuan sau)
+  {d:'2026-12-10', from:'16:00', to:'17:00', n:'Sinh hoạt cờ vua ở trường', em:'♟️'},
+  {d:'2026-12-17', from:'16:00', to:'17:00', n:'Sinh hoạt cờ vua ở trường', em:'♟️'}
+];
+const actOf = d => ACTIVITIES.filter(a => a.d === d);
 const TKB_LIST = [
   {from:'2026-09-28', no:3, t:TKB_V3, shift:{5:{'Tin học':2}}},
   {from:'2026-10-05', no:4, t:TKB_V4, shift:{}},
@@ -1863,6 +1868,7 @@ function viewTKB(){
       <tbody>${rows}
         <tr><td class="lbl">Mang thêm</td>${cols.map(w=>`<td class="x ${(ver.prep||PREP)[w].items==='—'?'dim':''}">${esc((ver.prep||PREP)[w].items)}</td>`).join('')}</tr>
         <tr><td class="lbl">Chiều làm SBT</td>${cols.map(w=>`<td class="x">${esc(sbt(w))}</td>`).join('')}</tr>
+        ${cols.some(w => actOf(addDays(mon, w-1)).length) ? `<tr><td class="lbl">Chiều ở trường</td>${cols.map(w => { const A = actOf(addDays(mon, w-1)); return `<td class="x ${A.length ? 'eng' : 'dim'}">${A.length ? A.map(a => esc(a.em + ' ' + a.from + '–' + a.to + ' ' + a.n)).join('<br>') : '—'}</td>`; }).join('')}</tr>` : ''}
         <tr><td class="lbl">Buổi tối</td>${cols.map(w=>`<td class="x ${eve[w][1]||'dim'}">${esc(eve[w][0])}</td>`).join('')}</tr>
       </tbody>
     </table></div>
@@ -2929,7 +2935,7 @@ function studentPlan(day){
       lines: k.knowledge.map((x, i) => ({x: u(x), star: !!(k.knowMust || [])[i]})), mistakes: (k.mistakes || []).map(u)}); }));
   // Dong tieu diem chung theo loai ngay (vd 'P1: Toan ... nop T6') co the khong con dung khi ba doi bai -> thay bang danh sach mon chieu nay
   const focus = x => /^🎯/.test(x) && !/^🎯 Mai/.test(x) ? (sp.groups.length ? '🎯 Chiều nay: ' + sp.groups.map(g => g.subject).join(', ') + '.' : '') : x;
-  return {day, title: msgPlain(msg.split('\n')[0]), head: sp.head.map(focus).filter(x => x.trim()), knowledge: sp.knowledge, groups: sp.groups, memo: sp.memo, tail: sp.tail,
+  return {day, title: msgPlain(msg.split('\n')[0]), head: [...actOf(day).map(a => `${a.em} ${a.from}–${a.to}: ${a.n} – làm bài từ 14:00, xong phần chính trước 15:40 rồi chuẩn bị đi; về nhà làm tiếp phần còn lại.`), ...sp.head.map(focus).filter(x => x.trim())], knowledge: sp.knowledge, groups: sp.groups, memo: sp.memo, tail: sp.tail,
     english: !!(PROFILE[dow(day)] || {}).english, message: msgPlain(msg)};
 }
 function kidCommon(){
@@ -2938,6 +2944,7 @@ function kidCommon(){
   const SCT = {tx15:'Kiểm tra 15 phút', tx45:'Kiểm tra 1 tiết', gk:'Giữa kỳ', ck:'Cuối kỳ', cong:'Điểm cộng'};
   return {
     tkb: TKB_LIST.map(x => ({from: x.from, no: x.name || x.no, t: x.t})),
+    activities: ACTIVITIES.filter(a => a.d >= addDays(TODAY, -7)),
     offDays: offDays(), cancelled: (S.meta && S.meta.cancelled) || {},
     english: [1,2,3,4,5,6].filter(w => PROFILE[w] && PROFILE[w].english),
     exams,

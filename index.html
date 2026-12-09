@@ -1323,6 +1323,7 @@ function viewTkb(){
   return `<div class="panel" style="margin-top:20px"><div class="ph"><h2>Thời khóa biểu tuần này</h2><span class="small muted">${v ? 'TKB số ' + v.no + ' · áp dụng từ ' + fmt(v.from) : ''}</span></div>
     <div style="overflow-x:auto"><table class="tkb"><thead><tr><th></th>${days.map(d => `<th class="${d === T ? 'today' : ''}">${SHORT[dow(d)]}<br><span class="small">${pd(d).getDate()}/${pd(d).getMonth()+1}</span></th>`).join('')}</tr></thead>
     <tbody>${Array.from({length: rows}, (_, r) => `<tr><td class="pno">${r+1}</td>${days.map(d => { const p = periodsOf(d)[r]; return p ? `<td class="${d === T ? 'today' : ''}" style="${sjStyle(p.s)}">${ic(p.s)} ${esc(pName(p))}</td>` : '<td class="empty"></td>'; }).join('')}</tr>`).join('')}</tbody></table></div>
+    ${((S.common && S.common.activities) || []).filter(x => x.d >= mon && x.d <= addDays(mon, 6)).map(x => `<p class="small" style="margin:6px 0 0"><b>${esc(x.em || "📌")} ${fmt(x.d)}, ${esc(x.from)}–${esc(x.to)}: ${esc(x.n)}</b></p>`).join('')}
     ${eng.length ? `<p class="small muted">🎧 Tối ${eng.map(w => SHORT[w]).join(', ')}: học Alokiddy 20:00–21:00 – làm xong bài trong buổi chiều.</p>` : ''}
   </div>
   <div class="panel"><div class="ph"><h2>Lịch kiểm tra</h2></div>
