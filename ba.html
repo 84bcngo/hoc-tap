@@ -2099,6 +2099,8 @@ function checkGradeHTML(day, checkList){
   // Chi cham nhung gi co trong tin nhan: bai trong checklist, muc hoc thuoc, pham vi on kiem tra
   const ids = new Set(checkList.map(t => t.id)), memIds = new Set(memTargets(day).map(x => x.id)), exS = examSubjects(day);
   const dc = new Set(tasksFor(day).filter(t => isOpen(t) && /-decuong-GK1-[AB]$/.test(t.keyId||'')).map(t => t.subject));   // mon co buoi on de cuong: khong hien the cac bai cu cua pham vi on
+  // ba 9/12: mon con de cuong cuoi ki (task CK chua thi) -> khong hien the cac bai cu (Bai 13 … On tap chuong V); chi con dap an / phieu do bai cua buoi on de cuong
+  S.tasks.forEach(t => { if (/-decuong-CK\d-[AB]$/.test(t.keyId||'') && t.due && t.due >= day) dc.add(t.subject); });
   G.tg = G.tg.filter(x => (x.tid && ids.has(x.tid)) || (!x.tid && ((exS.has(x.sj) && !dc.has(x.sj)) || memIds.has(x.id))) || (x.tid && memIds.has(x.id)));
   const used = new Set();
   // Bai SGK/SBT trong checklist nhung chua co loi giai -> ghi ro ngay duoi bai (tranh nham voi the hoc thuoc bai khac)
@@ -2956,7 +2958,7 @@ function studentPlan(day){
     have.add('ck1:' + t.snap.subject); have.add('key:' + kid);
     sp.knowledge.push({id: 'ck1:' + t.snap.subject, subject: t.snap.subject, label: t.snap.subject, title: 'Phần học thuộc theo đề cương cuối kì 1', pages: k.ck1MemoNote || '', upTo: 0, relearn: [],
       lines: k.ck1Memo.map(m => ({x: u(m.a ? m.q + ' → ' + m.a : m.q), star: true})), mistakes: []}); }));
-  sp.groups.forEach(g => g.tasks.forEach(t => { const kid = t.snap.keyId, k = kid && S.keys[kid]; if (!k || have.has('key:' + kid) || !(k.knowledge || []).length) return; have.add('key:' + kid);
+  sp.groups.forEach(g => g.tasks.forEach(t => { const kid = t.snap.keyId, k = kid && S.keys[kid]; if (!k || Array.isArray(k.ck1Memo) || have.has('key:' + kid) || !(k.knowledge || []).length) return; have.add('key:' + kid);
     sp.knowledge.push({id: 'key:' + kid, subject: t.snap.subject, label: t.snap.subject, title: u(k.title || ''), pages: k.pages || '', upTo: 0, relearn: [],
       lines: k.knowledge.map((x, i) => ({x: u(x), star: !!(k.knowMust || [])[i]})), mistakes: (k.mistakes || []).map(u)}); }));
   // Dong tieu diem chung theo loai ngay (vd 'P1: Toan ... nop T6') co the khong con dung khi ba doi bai -> thay bang danh sach mon chieu nay
