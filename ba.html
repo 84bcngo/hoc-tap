@@ -521,7 +521,7 @@ const isExam = t => t.exam === true || (t.exam === undefined && !t.virtual && !t
 // Che do on kiem tra chi bat khi gan ngay kiem tra: chieu truoc buoi co KT (workDay) hoac KT trong 3 ngay toi.
 // KT dien ra buoi sang ngay 'due' -> chieu ngay do khong con on nua (due > day).
 // KT con xa (vd tuan sau) -> chua day len P1, van theo luat "chi mon co tiet ngay mai".
-const examActive = (t, day) => isOpen(t) && isExam(t) && (t.due ? (t.due > day && (workDay(t.due) <= day || (hasClass(t.subject, nextSchool(day)) && diff(day, t.due) <= 3))) : hasClass(t.subject, nextSchool(day)));
+const examActive = (t, day) => isOpen(t) && isExam(t) && (t.movedFrom && t.planDay ? (day === t.planDay || (day > t.planDay && !!t.due && t.due > day && workDay(t.due) <= day)) : t.due ? (t.due > day && (workDay(t.due) <= day || (hasClass(t.subject, nextSchool(day)) && diff(day, t.due) <= 3))) : hasClass(t.subject, nextSchool(day)));
 const examSubjects = day => memo('exS', [day], () => examSubjects0(day));
 const examSubjects0 = day => new Set(S.tasks.filter(t => examActive(t, day)).map(t => t.subject));
 function basePrio(t, day){
@@ -1283,7 +1283,16 @@ function orderedPlan0(day, withDone){
   return {w, tm, pf, open, exS, exam, debts: order(debts), laterDebts, deferred, notYet, g, extraOld: [], warm, order, ordOf, groups, isDebtT};
 }
 // Muc hoc thuoc trong tin nhan (dung chung cho tin nhan va the cham bai)
-function memTargets(day){ return memo('memTargets', [day], () => memTargets0(day)); }
+function memTargets(day){ return memo('memTargets', [day], () => memFollow(day)); }
+const memHasSj = (d, sj) => planFor(d).shown.some(t => t.subject === sj && isOpen(t));
+const memMovable = (x, d) => x.planned && !x.tid && !examSubjects(d).has(x.sj) && !memHasSj(d, x.sj);
+function memDeferTo(p, sj){ for (let i = 1; i <= 4; i++){ const d = addDays(p, i); if (isOff(d)) continue; if (memHasSj(d, sj)) return d; } return null; }
+function memFollow(day){
+  const base = memTargets0(day), out = base.filter(x => !(memMovable(x, day) && memDeferTo(day, x.sj)));
+  for (let k = 1; k <= 4; k++){ const p = addDays(day, -k);
+    memTargets0(p).forEach(x => { if (memMovable(x, p) && memDeferTo(p, x.sj) === day && !out.some(o => o.id === x.id)) out.push({...x, movedMem: p}); }); }
+  return out;
+}
 function memTargets0(day){
   const tm = nextSchool(day), exS = examSubjects(day), exT = S.tasks.filter(t => examActive(t, day));
   // Da lam xong bai nay o buoi truoc -> khong nhac lai; tru khi lop hoc tiep bai do SAU ngay lam xong (bai dai nhieu buoi, vd Van) (ba 21/10)
