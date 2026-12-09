@@ -1308,7 +1308,10 @@ function memTargets0(day){
   const inExam = x => exT.some(t => t.subject===x.sj && (!t.lessonNo || String(t.lessonNo)===String(x.L.no)));
   // Mon co buoi on de cuong hom nay (ba 28/10): chi hoc theo de cuong, khong keo ca pham vi ôn cac bai cu vao muc hoc thuoc
   const dc = new Set(tasksFor(day).filter(t => isOpen(t) && /-decuong-GK1-[AB]$/.test(t.keyId||'')).map(t => t.subject));
-  return gradeTargets(day).filter(x => !dc.has(x.sj) || x.tid || x.planned).filter(x => x.key && ((x.key.memorize||[]).length || quizState(x.id).wrong.length) && (exS.has(x.sj) || (day >= UNIT_PLAN_FROM ? x.planned : (x.current && hasClass(x.sj, tm)))))
+  // Ba 9/12 – mua on thi cuoi ki (con task de cuong CK chua thi): KHONG keo kien thuc Bai 1→bai hien tai cua mon sap thi;
+  //   kien thuc chi la 1 khoi "phan hoc thuoc de cuong" cua mon co buoi on chieu nay (studentPlan, keys[...].ck1Memo)
+  const ckS = new Set(S.tasks.filter(t => /-decuong-CK\d-[AB]$/.test(t.keyId||'') && t.due && t.due >= day).map(t => t.subject));
+  return gradeTargets(day).filter(x => !ckS.has(x.sj) && !/-CK\d-[AB]$/.test(x.id||'') && !/^CK\d/.test(String(x.L && x.L.no || ''))).filter(x => !dc.has(x.sj) || x.tid || x.planned).filter(x => x.key && ((x.key.memorize||[]).length || quizState(x.id).wrong.length) && (exS.has(x.sj) || (day >= UNIT_PLAN_FROM ? x.planned : (x.current && hasClass(x.sj, tm)))))
     .filter(x => inExam(x) || !doneBefore(x) || quizState(x.id).wrong.length)
     .filter(x => !((x.sj==='LS&ĐL' || x.sj==='Toán') && exS.has(x.sj)) || x.planned || examParts(x.sj).includes(partOf(x.sj, x.L.no)));   // dang on KT phan nao thi chi hoc thuoc phan do
 }
@@ -2946,6 +2949,13 @@ function studentPlan(day){
   try{ msg = childMessage0(day); } finally { sp = SP; SP = null; }
   // Buoi on de cuong / bai co loi giai gan san (keyId): dua phan kien thuc + loi hay gap (KHONG dua dap an)
   const have = new Set(sp.knowledge.map(k => k.id));
+  // Ba 9/12 – on thi cuoi ki: moi mon co buoi on de cuong chieu nay = 1 khoi "phan hoc thuoc" dung theo de cuong (keys.ck1Memo: cau hoi + dap an),
+  //   khong dua kien thuc SGK; trung mon (task A/B) chi 1 khoi
+  sp.groups.forEach(g => g.tasks.forEach(t => { const kid = t.snap.keyId, k = kid && S.keys[kid]; if (!k || !Array.isArray(k.ck1Memo) || have.has('ck1:' + t.snap.subject)) return;
+    if (t.snap.planDay && t.snap.planDay > day){ have.add('key:' + kid); return; }   // buoi on cua ngay sau: chua dua kien thuc
+    have.add('ck1:' + t.snap.subject); have.add('key:' + kid);
+    sp.knowledge.push({id: 'ck1:' + t.snap.subject, subject: t.snap.subject, label: t.snap.subject, title: 'Phần học thuộc theo đề cương cuối kì 1', pages: k.ck1MemoNote || '', upTo: 0, relearn: [],
+      lines: k.ck1Memo.map(m => ({x: u(m.a ? m.q + ' → ' + m.a : m.q), star: true})), mistakes: []}); }));
   sp.groups.forEach(g => g.tasks.forEach(t => { const kid = t.snap.keyId, k = kid && S.keys[kid]; if (!k || have.has('key:' + kid) || !(k.knowledge || []).length) return; have.add('key:' + kid);
     sp.knowledge.push({id: 'key:' + kid, subject: t.snap.subject, label: t.snap.subject, title: u(k.title || ''), pages: k.pages || '', upTo: 0, relearn: [],
       lines: k.knowledge.map((x, i) => ({x: u(x), star: !!(k.knowMust || [])[i]})), mistakes: (k.mistakes || []).map(u)}); }));
