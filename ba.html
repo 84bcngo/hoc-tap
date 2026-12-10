@@ -2182,7 +2182,7 @@ function progressCardHTML(day){
       <label class="small muted">Trang SGK <input type="text" data-pg="${esc(sj)}" data-k="pages" value="${esc(dr[sj].pages)}" style="width:100px"></label>
       <div class="full"><label class="small muted" style="flex:1;min-width:180px">Mục / phần đã học <input type="text" data-pg="${esc(sj)}" data-k="part" value="${esc(dr[sj].part)}" placeholder="vd: Mục 1–2, nửa đầu tr.25" style="width:100%"></label>
       ${saved ? '' : `<button class="btn ghost" style="padding:2px 10px;font-size:12px" data-act="cancelSj" data-sj="${esc(sj)}" title="Tiết bị huỷ / không học môn này hôm nay">Hôm nay không học</button>`}</div>
-      <datalist id="dl-${SLUG[sj]}">${cat.map(l=>`<option value="${esc(l.no)}">${esc(l.title||'')}</option>`).join('')}</datalist>
+      <datalist id="dl-${SLUG[sj]}">${cat.map(l=>`<option value="${esc(l.no)}">${esc((l.title||'') + (l.chapter && !/^\d/.test(String(l.no)) ? ' – ' + String(l.chapter).split('.')[0] + (l.sgkPages||l.sbtPages ? ', ' + String(l.sgkPages||l.sbtPages).replace(/[–-].*/, '') : '') : ''))}</option>`).join('')}</datalist>
       ${plan ? `<div class="full small muted">Giao bài lần tới: ${esc(plan)}</div>` : (cat.length || !AUTO_SUBJECTS.includes(sj) ? '' : `<div class="full small muted">Chưa có mục lục môn này (tab Sách BT).</div>`)}
     </div>`;
   };
@@ -2991,6 +2991,9 @@ function kidLessons(){
     const seen = new Set(), list = [];
     c.lessons.forEach(L => { const no = String(L.no); if (!no || seen.has(no)) return; seen.add(no); list.push({no, t: u(lessonLabel(L)).slice(0, 90)}); });
     if (!list.length) return;
+    // ba 10/12: muc trung ten (vd nhieu 'Luyện tập chung') -> them chuong de con phan biet
+    const cnt = {}; list.forEach(x => cnt[x.t] = (cnt[x.t] || 0) + 1);
+    list.forEach(x => { if (cnt[x.t] > 1){ const L = c.lessons.find(l => String(l.no) === x.no), ch = L && String(L.chapter || '').split('.')[0], pg = L && String(L.sgkPages || L.sbtPages || '').replace(/[–-].*/, ''); if (ch || pg) x.t = u(x.t + ' (' + [ch, pg].filter(Boolean).join(', ') + ')').slice(0, 90); } });
     // bai gan nhat cua tung phan (LS & DL; Toan chi 1 phan) -> app con dua len nhom 'Gan day'
     const last = [], seenK = new Set(), nos = new Set(list.map(x => x.no));
     S.progress.filter(p => p.subject === sj && p.lesson && p.date <= TODAY).sort((a, b) => String(b.date).localeCompare(String(a.date)))
