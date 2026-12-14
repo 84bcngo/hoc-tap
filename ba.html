@@ -3066,6 +3066,15 @@ async function ingestKid(){
   KID.busy = false; render(); if (typeof renderChat === 'function') renderChat();
   hhLoad();
 }
+async function ckAutoDrop(base){
+  const re = new RegExp('^' + base.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '-A\\d?$');
+  const ones = S.tasks.filter(t => re.test(t.keyId || '') && !t.noQuiz && t.status !== 'dropped'); if (!ones.length) return;
+  const first = ones.map(t => KID.events.find(e => e.type === 'quiz' && e.quizId === t.keyId && +e.attempt === 1));
+  if (!first.every(e => e && +e.max && +e.got / +e.max >= 0.9)) return;
+  const pct = first.map(e => Math.round(100 * e.got / e.max) + '%').join(', ');
+  for (const t of S.tasks.filter(t => t.keyId === base + '-B' && !t.noQuiz && t.status === 'todo' && !t.kidMark))
+    await updTask(t.id, {status: 'dropped', statusAt: TODAY, doneAt: TODAY, autoDrop: true, note: `Tự bỏ buổi 2.1: buổi 1.1 lần đầu con đúng ${pct} (≥ 90%) – không cần làm lại cùng bài || ` + (t.note || '')});
+}
 async function applyKid(ev){
   const day = ev.day || String(ev.at || '').slice(0, 10) || TODAY;
   // ba 1/12: phieu doi thuong -> luu vinh vien vao meta.rewards.log (app con chi tai con-ghi 30 ngay); con huy -> dec 'cancel'
@@ -3106,6 +3115,8 @@ async function applyKid(ev){
     await addTask({subject: ev.subject, content: String(ev.content).trim(), due: ev.due || '', source: ev.source || 'V', assigned: day, prio: '', note: 'Con nhập trên app ' + fmt(day), fromKid: true, kidAt: ev.at, book: ev.source === 'S' ? 'SBT' : ev.source === 'G' ? 'SGK' : '', lessonNo: '', part: ''});
     return;
   }
+  // ba 14/12 (giam tai): bai 1.1 de cuong lan dau dung >= 90% (mon tach 1.1a/1.1b: ca 2 bai) -> tu bo buoi 2.1 (lam lai cung bai)
+  if (ev.type === 'quiz'){ const m = /^(.+-decuong-CK\d)-A\d?$/.exec(ev.quizId || ''); if (m && +ev.attempt === 1) await ckAutoDrop(m[1]); return; }
   if (ev.type === 'check' && ev.keyId && ev.res){
     // ba 18/11: con tu kiem tra ket qua -> y dung / sai vao phieu cham (checks) cua ngay con lam; y 'cho ba' khong ghi
     const id = day + '_' + ev.keyId, cur = S.checks[id] || {date: day, keyId: ev.keyId, wrong: [], ok: []};
