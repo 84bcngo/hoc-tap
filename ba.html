@@ -403,7 +403,7 @@ const EVE_TXT = {1:['Ba/mẹ kèm bài',''],2:['Alokiddy 20:00–21:00','eng'],3
 function kidDays(){ const o = {}, m = monday(TODAY);
   for (let i = 0; i < 14; i++){ const d = addDays(m, i), w = dow(d); if (!w) continue;
     let sbt = []; try{ sbt = [...new Set(defaultSBT(d, true).map(t => t.subject))]; }catch(e){}
-    o[d] = {items: ((prepOf(d) || {})[w] || {}).items || '', sbt, eve: (EVE_TXT[w] || [''])[0]}; }
+    o[d] = {items: EXAM_TT[d] ? EXAM_KIT : ((prepOf(d) || {})[w] || {}).items || '', sbt, eve: (EVE_TXT[w] || [''])[0] + (EXAM_TT[addDays(d, 1)] ? ' · 😴 ngủ trước 21:30 – mai kiểm tra' : '')}; }
   return o; }
 const TKB_LIST = [
   {from:'2026-09-28', no:3, t:TKB_V3, shift:{5:{'Tin học':2}}},
@@ -416,12 +416,24 @@ const TKB_LIST = [
   {from:'2026-12-07', no:10, name:'9', t:TKB_V10, shift:{}, prep:PREP_V10, teach:TEACH8}   // ap dung 7/12 (anh ba gui 5/12, khong ghi so, khong ten GV)
 ];
 const tkbVer = d => { let v = TKB_LIST[0]; for (const x of TKB_LIST) if (d >= x.from) v = x; return v; };
+const EXAM_TT = {   // {ngay: {arrive, title, list: [[mon, gio lam bai, phut]]}} – ba 19/12: lich chinh thuc khoi 6 (anh truong gui)
+  '2026-12-23': {arrive: '6:45', title: 'Kiểm tra cuối kì 1', list: [['Văn', '7:30–9:00', 90], ['GDCD', '9:45–10:30', 45]]},
+  '2026-12-24': {arrive: '6:45', title: 'Kiểm tra cuối kì 1', list: [['Tiếng Anh', '7:30–8:30', 60], ['KHTN', '9:45–10:45', 60]]},
+  '2026-12-25': {arrive: '6:45', title: 'Kiểm tra cuối kì 1', list: [['Toán', '7:30–9:00', 90], ['LS&ĐL', '9:45–10:45', 60]]}
+};
+const EXAM_KIT = 'Đồ dùng thi: bút xanh (2 cây), bút chì, gôm, thước; Toán thêm compa, êke';
+const examTTtxt = d => { const E = EXAM_TT[d]; return E ? E.list.map(([s, t]) => `${s} ${t}`).join(' · ') : ''; };
+const examTTCell = d => { const E = EXAM_TT[d]; return E ? `<b>📝 ${E.title.toUpperCase()}</b><i>Có mặt ${E.arrive}<br>${E.list.map(([s, t, m]) => `${esc(s)} ${t} (${m}')`).join('<br>')}</i>` : ''; };
+const examTTHead = day => { const out = [], E = EXAM_TT[day], N = EXAM_TT[addDays(day, 1)];
+  if (E) out.push(`📝 Sáng nay đã kiểm tra ${E.list.map(x => x[0]).join(', ')} – chiều nghỉ ngơi 30 phút rồi mới ôn.`);
+  if (N) out.push(`📝 MAI ${N.title.toUpperCase()}: ${examTTtxt(addDays(day, 1))} – có mặt ở trường ${N.arrive}. Tối soạn đồ dùng thi, ngủ trước 21:30.`);
+  return out; };
 // Ngay nghi dot xuat (ba nhap o tab TKB, luu meta.offDays {ngay: ly do}): ngay do khong co tiet nao
 const offDays = () => { let o = {}; try{ o = (S.meta && S.meta.offDays) || {}; }catch(e){} return Object.fromEntries(Object.entries(o).filter(([,v]) => v)); };
 const isOff = d => !!offDays()[d];
 // Tiet bi huy dot xuat (vd chao co lan het tiet Tieng Anh): meta.cancelled {ngay: [mon]} – ngay do coi nhu khong hoc mon do
 const cancelledOn = d => { let c = []; try{ c = (S.meta && S.meta.cancelled && S.meta.cancelled[d]) || []; }catch(e){} return Array.isArray(c) ? c : []; };
-const tkbOf = d => { const t = tkbVer(d).t, w = new Date(d+'T00:00:00').getDay(); if (isOff(d)) return {...t, [w]: []}; const cx = cancelledOn(d); return cx.length && t[w] ? {...t, [w]: t[w].filter(p => !cx.includes(p.s))} : t; };
+const tkbOf = d => { const t = tkbVer(d).t, w = new Date(d+'T00:00:00').getDay(); if (isOff(d) || EXAM_TT[d]) return {...t, [w]: []}; const cx = cancelledOn(d); return cx.length && t[w] ? {...t, [w]: t[w].filter(p => !cx.includes(p.s))} : t; };
 // So ngay lam som cua mon co han 'due' (chi tinh phan lam som them, khong tinh chieu hom truoc)
 const earlyDays = (sj, due) => { const sh = tkbVer(due).shift, w = dow(due); return (sh[w] && sh[w][sj]) || 0; };
 const TKB = TKB_V4;   // TKB hien hanh (chi dung khi khong gan voi ngay cu the)
@@ -1870,8 +1882,8 @@ function viewTKB(){
     if (p.s==='HĐTN' || p.s==='SH') return `<td class="c sj-hdtn${now}"><b>${esc(FULL[p.l]||p.l)}</b><i>${esc((ver.teach && ver.teach[p.l]) || HDTN_T[p.l]||'')}</i></td>`;
     return `<td class="c sj-${SJC[p.s]||'khac'}${now}"${n>1?` rowspan="${n}"`:''}><b>${esc(FULL[p.s]||p.s)}</b><i>${esc((p.s==='LS&ĐL' && ver.no===3) ? 'Dương' : (ver.teach && ver.teach[p.s]) || (ver.no>=6 && TEACH6[p.s]) || TEACH[p.s] || '')}</i>${n>1?`<em>${n} tiết</em>`:''}</td>`;
   };
-  const offOf = w => ver===autoV ? offDays()[addDays(mon, w-1)] : '';
-  const rows = [0,1,2,3,4].map(i => `<tr><td class="num">${i+1}</td>${cols.map((w,ci)=> offOf(w) ? (i===0 ? `<td class="c sj-ve${w===todayW?' now':''}" rowspan="5"><b>NGHỈ</b><i>${esc(offOf(w))}</i></td>` : '') : span[ci][i]===0 ? '' : cell(grid[ci][i], span[ci][i], w)).join('')}</tr>`).join('');
+  const offOf = w => ver===autoV ? (offDays()[addDays(mon, w-1)] || (EXAM_TT[addDays(mon, w-1)] ? 'KT' : '')) : '';
+  const rows = [0,1,2,3,4].map(i => `<tr><td class="num">${i+1}</td>${cols.map((w,ci)=> offOf(w) ? (i===0 ? `<td class="c sj-ve${w===todayW?' now':''}" rowspan="5">${examTTCell(addDays(mon, w-1)) || `<b>NGHỈ</b><i>${esc(offOf(w))}</i>`}</td>` : '') : span[ci][i]===0 ? '' : cell(grid[ci][i], span[ci][i], w)).join('')}</tr>`).join('');
   const offL = Object.entries(offDays()).filter(([k]) => k >= addDays(S.cur,-14)).sort();
   const offBox = `<div style="margin-top:12px"><b class="small">Ngày nghỉ đột xuất</b> <span class="small muted">(ngày đó không có tiết; bài có hạn ngày đó tự dời sang buổi học kế tiếp của môn; bài cho buổi sau soạn từ chiều hôm trước ngày nghỉ)</span>
       <div class="row" style="margin-top:6px;gap:6px;flex-wrap:wrap"><input type="date" id="offDate" value="${esc(nextSchool(S.cur))}"><input type="text" id="offWhy" placeholder="Lý do (vd: trường cho nghỉ)" style="min-width:200px"><button class="btn" data-act="offAdd">Thêm ngày nghỉ</button></div>
@@ -1885,10 +1897,10 @@ function viewTKB(){
     <div class="tkbwrap"><table class="tkb">
       <thead><tr><th class="corner">Tiết</th>${cols.map(w=>`<th class="${PROFILE[w].english?'eng':''}${w===todayW?' now':''}">${DAYS[w]}${PROFILE[w].english?'<small>Alokiddy 20:00</small>':''}</th>`).join('')}</tr></thead>
       <tbody>${rows}
-        <tr><td class="lbl">Mang thêm</td>${cols.map(w=>`<td class="x ${(ver.prep||PREP)[w].items==='—'?'dim':''}">${esc((ver.prep||PREP)[w].items)}</td>`).join('')}</tr>
+        <tr><td class="lbl">Mang thêm</td>${cols.map(w=>`<td class="x ${(ver===autoV && EXAM_TT[addDays(mon, w-1)]) ? 'eng' : (ver.prep||PREP)[w].items==='—'?'dim':''}">${esc(ver===autoV && EXAM_TT[addDays(mon, w-1)] ? EXAM_KIT : (ver.prep||PREP)[w].items)}</td>`).join('')}</tr>
         <tr><td class="lbl">Chiều làm SBT</td>${cols.map(w=>`<td class="x">${esc(sbt(w))}</td>`).join('')}</tr>
         ${cols.some(w => actOf(addDays(mon, w-1)).length) ? `<tr><td class="lbl">Chiều ở trường</td>${cols.map(w => { const A = actOf(addDays(mon, w-1)); return `<td class="x ${A.length ? 'eng' : 'dim'}">${A.length ? A.map(a => esc(a.em + ' ' + a.from + '–' + a.to + ' ' + a.n)).join('<br>') : '—'}</td>`; }).join('')}</tr>` : ''}
-        <tr><td class="lbl">Buổi tối</td>${cols.map(w=>`<td class="x ${eve[w][1]||'dim'}">${esc(eve[w][0])}</td>`).join('')}</tr>
+        <tr><td class="lbl">Buổi tối</td>${cols.map(w=>`<td class="x ${(ver===autoV && EXAM_TT[addDays(mon, w)]) ? 'eng' : eve[w][1]||'dim'}">${esc(eve[w][0] + (ver===autoV && EXAM_TT[addDays(mon, w)] ? ' · 😴 ngủ trước 21:30 – mai kiểm tra' : ''))}</td>`).join('')}</tr>
       </tbody>
     </table></div>
     ${offBox}
@@ -2963,7 +2975,7 @@ function studentPlan(day){
       lines: k.knowledge.map((x, i) => ({x: u(x), star: !!(k.knowMust || [])[i]})), mistakes: (k.mistakes || []).map(u)}); }));
   // Dong tieu diem chung theo loai ngay (vd 'P1: Toan ... nop T6') co the khong con dung khi ba doi bai -> thay bang danh sach mon chieu nay
   const focus = x => /^🎯/.test(x) && !/^🎯 Mai/.test(x) ? (sp.groups.length ? '🎯 Chiều nay: ' + sp.groups.map(g => g.subject).join(', ') + '.' : '') : x;
-  return {day, title: msgPlain(msg.split('\n')[0]), head: [...actOf(day).map(a => `${a.em} ${a.from}–${a.to}: ${a.n} – làm bài từ 14:00, xong phần chính trước 15:40 rồi chuẩn bị đi; về nhà làm tiếp phần còn lại.`), ...sp.head.map(focus).filter(x => x.trim())], knowledge: sp.knowledge, groups: sp.groups, memo: sp.memo, tail: sp.tail,
+  return {day, title: msgPlain(msg.split('\n')[0]), head: [...examTTHead(day), ...actOf(day).map(a => `${a.em} ${a.from}–${a.to}: ${a.n} – làm bài từ 14:00, xong phần chính trước 15:40 rồi chuẩn bị đi; về nhà làm tiếp phần còn lại.`), ...sp.head.map(focus).filter(x => x.trim())], knowledge: sp.knowledge, groups: sp.groups, memo: sp.memo, tail: sp.tail,
     english: !!(PROFILE[dow(day)] || {}).english, message: msgPlain(msg)};
 }
 function kidCommon(){
@@ -2974,6 +2986,7 @@ function kidCommon(){
     tkb: TKB_LIST.map(x => ({from: x.from, no: x.name || x.no, t: x.t})),
     activities: ACTIVITIES.filter(a => a.d >= addDays(TODAY, -7)),
     days: kidDays(),
+    examTT: Object.fromEntries(Object.entries(EXAM_TT).filter(([d]) => d >= addDays(TODAY, -1))),
     offDays: offDays(), cancelled: (S.meta && S.meta.cancelled) || {},
     english: [1,2,3,4,5,6].filter(w => PROFILE[w] && PROFILE[w].english),
     exams,

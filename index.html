@@ -756,9 +756,13 @@ const tkbFor = d => { const c = S.common; if (!c || !c.tkb) return null; let v =
 function periodsOf(d){
   const v = tkbFor(d), w = dow(d); if (!v || !w) return [];
   if (S.common.offDays && S.common.offDays[d]) return [];
+  if (examTT(d)) return [];   // ba 19/12: sang kiem tra tap trung – khong co tiet thuong
   const cx = (S.common.cancelled && S.common.cancelled[d]) || [];
   return (v.t[w] || []).filter(p => !cx.includes(p.s));
 }
+// ba 19/12: kiem tra cuoi ki tap trung buoi sang (chung.examTT do app ba gui)
+const examTT = d => (S.common && S.common.examTT && S.common.examTT[d]) || null;
+const examTTCell = (d, rows, T) => { const E = examTT(d); return `<td rowspan="${rows}" class="${d === T ? 'today' : ''}" style="background:#fff4d6;border:2px solid #f0b429;vertical-align:top;text-align:left;font-size:13px;line-height:1.45">📝 <b>${esc((E.title || 'Kiểm tra').toUpperCase())}</b><br>⏰ Có mặt <b>${esc(E.arrive || '')}</b>${(E.list || []).map(([s, t, m]) => `<br>${ic(s)} <b>${esc(s)}</b> ${esc(t)} <span class="small muted">(${m}')</span>`).join('')}</td>`; };
 const PNAME = {'SHCĐ': 'HĐTN – SH chủ đề', 'SHL': 'Sinh hoạt lớp'};   // ba 10/12: ghi ro SHCĐ la mon HĐTN
 const pName = p => PNAME[p.l] || p.l || p.s;
 const nextSchool = d => { let x = addDays(d, 1); for (let i = 0; i < 10 && (dow(x) === 0 || (S.common && S.common.offDays && S.common.offDays[x])); i++) x = addDays(x, 1); return x; };
@@ -1339,12 +1343,12 @@ function tkbExtraRows(days, T){
     + row('🌙 Buổi tối', d => cell(d, D[d] && D[d].eve ? esc(D[d].eve) : '', D[d] && /Alokiddy/.test(D[d].eve || '')));
 }
 function viewTkb(){
-  const T = today(), mon = addDays(T, -((dow(T) + 6) % 7)), days = [0,1,2,3,4,5].map(i => addDays(mon, i));
+  const T = today(), mon = dow(T) === 0 ? addDays(T, 1) : addDays(T, -((dow(T) + 6) % 7)), days = [0,1,2,3,4,5].map(i => addDays(mon, i));   // ba 19/12: Chu nhat xem tuan toi (giong app ba)
   const rows = Math.max(5, ...days.map(d => periodsOf(d).length));
   const v = tkbFor(T), exams = ((S.common && S.common.exams) || []).filter((e, i, A) => e.due >= T && A.findIndex(x => x.subject === e.subject && x.due === e.due) === i), eng = (S.common && S.common.english) || [];
   return `<div class="panel" style="margin-top:20px"><div class="ph"><h2>Thời khóa biểu tuần này</h2><span class="small muted">${v ? 'TKB số ' + v.no + ' · áp dụng từ ' + fmt(v.from) : ''}</span></div>
     <div style="overflow-x:auto"><table class="tkb"><thead><tr><th></th>${days.map(d => `<th class="${d === T ? 'today' : ''}">${SHORT[dow(d)]}<br><span class="small">${pd(d).getDate()}/${pd(d).getMonth()+1}</span></th>`).join('')}</tr></thead>
-    <tbody>${Array.from({length: rows}, (_, r) => `<tr><td class="pno">${r+1}</td>${days.map(d => { const p = periodsOf(d)[r]; return p ? `<td class="${d === T ? 'today' : ''}" style="${sjStyle(p.s)}">${ic(p.s)} ${esc(pName(p))}</td>` : '<td class="empty"></td>'; }).join('')}</tr>`).join('')}${tkbExtraRows(days, T)}</tbody></table></div>
+    <tbody>${Array.from({length: rows}, (_, r) => `<tr><td class="pno">${r+1}</td>${days.map(d => { if (examTT(d)) return r === 0 ? examTTCell(d, rows, T) : ''; const p = periodsOf(d)[r]; return p ? `<td class="${d === T ? 'today' : ''}" style="${sjStyle(p.s)}">${ic(p.s)} ${esc(pName(p))}</td>` : '<td class="empty"></td>'; }).join('')}</tr>`).join('')}${tkbExtraRows(days, T)}</tbody></table></div>
     ${(S.common && S.common.days) ? '' : ((S.common && S.common.activities) || []).filter(x => x.d >= mon && x.d <= addDays(mon, 6)).map(x => `<p class="small" style="margin:6px 0 0"><b>${esc(x.em || "📌")} ${fmt(x.d)}, ${esc(x.from)}–${esc(x.to)}: ${esc(x.n)}</b></p>`).join('')}
     ${eng.length ? `<p class="small muted">🎧 Tối ${eng.map(w => SHORT[w]).join(', ')}: học Alokiddy 20:00–21:00 – làm xong bài trong buổi chiều.</p>` : ''}
   </div>
