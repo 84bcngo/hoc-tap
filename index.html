@@ -916,6 +916,7 @@ const SLUGK = {'Toán': 'toan', 'KHTN': 'khtn', 'Tiếng Anh': 'anh', 'Tin học
 const mathH = s => esc(s).replace(/\^\{([^}]*)\}|\^(\(?−?\d+\)?|[a-z])/g, (m, a, b) => '<sup>' + (a || b) + '</sup>');
 function ktOf(t){
   const s = t && t.snap; if (!s) return null;
+  if (/-decuong-/.test(s.keyId || '') && !s.noQuiz) return null;   // ba 19/12: de cuong – kiem-tra chi cho phan lam vao vo (1.2 / 2.2), bai 1.1 / 2.1 la quiz
   const ids = [s.keyId, SLUGK[s.subject] && /^(SGK|SBT)$/.test(s.book || '') && s.lessonNo ? `${SLUGK[s.subject]}-${s.book.toLowerCase()}-${s.lessonNo}` : ''].filter(Boolean);
   if (s.keyId && S.kt[s.keyId]) return S.kt[s.keyId];
   // Bai tu dong: lessonNo la bai SGK, noi dung la bai SBT tuong ung (vd LTC-III-1 -> "On tap chuong III") -> khop theo tieu de trong noi dung
