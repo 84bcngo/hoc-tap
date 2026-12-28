@@ -629,7 +629,7 @@ function doneWork(sj, book, lesson){
   const src = book==='SGK' ? 'G' : 'S', pg = new Set(), ex = new Set();
   S.tasks.filter(t => t.subject===sj && t.status==='done').forEach(t => {
     const txt = String(t.content||'');
-    if (t.source===src) (txt.match(/\b\d+\.\d+\b|TN\d+/g) || []).forEach(e => ex.add(e));
+    if (t.source===src && (sj!=='Văn' || String(t.lessonNo)===String(lesson))) (txt.match(sj==='Văn' ? /\bBT\d+|Viết \d+|Nói \d+/g : /\b\d+\.\d+\b|TN\d+/g) || []).forEach(e => ex.add(e));
     if (String(t.lessonNo)===String(lesson)){ const m = t.pg || (txt.match(PG_RE)||[])[1]; if (m) pagesOf(m).forEach(p => pg.add(p)); }   // trang da on: tinh chung SGK + SBT
   });
   return {pg, ex};
@@ -638,7 +638,7 @@ function doneWork(sj, book, lesson){
 // Lich giao cau theo tien do kien thuc (ba 21/10): L.exPages {cau: trang SGK chua kien thuc can dung}; cau chi giao khi da hoc toi trang do.
 // Moi buoi toi da perDay cau; cau da 'mo' ma chua giao thi de buoi sau. Khong co exPages -> moi cau mo tu dau (nhu cu).
 function exSchedule(sj, book, L, pl, part){
-  const cat = catOf(sj, book), n = sj==='Toán' && pl < NOPART_FROM ? (+(cat && cat.perDay) || (book==='SGK'?5:3)) * (part==='HH' && pl >= TOAN_PART_FROM ? 2 : 1) : 99, all = L.ex || [], ep = L.exPages || {};   // ba 21/10: mon khac Toan giao het cau da du kien thuc
+  const cat = catOf(sj, book), n = sj==='Toán' && pl < NOPART_FROM ? (+(cat && cat.perDay) || (book==='SGK'?5:3)) * (part==='HH' && pl >= TOAN_PART_FROM ? 2 : 1) : sj==='Văn' && pl >= SOAN_FROM ? 2 : 99, all = L.ex || [], ep = L.exPages || {};   // ba 21/10: mon khac Toan giao het cau da du kien thuc
   const prsL = S.progress.filter(p => p.subject===sj && String(p.lesson)===String(L.no) && p.date <= pl && (!part || partOf(sj, p.lesson)===part)).sort((a,b) => a.date.localeCompare(b.date) || (a._ord||0)-(b._ord||0));
   if (!prsL.length) return null;
   let extra = 0; const last = prsL[prsL.length-1];
@@ -870,7 +870,7 @@ function defaultSBT0(day, ignoreStored){
           if (L0 && !(L0.ex||[]).length && S.tasks.some(t => t.subject===sj && t.source===src && String(t.lessonNo)===String(lp.lesson) && t.due && t.due < due && t.status!=='dropped' && samePages(t) && String(t.assigned||'') >= lp.date)) return; }   // co hoc them sau lan giao truoc -> giao tiep
         const plan = sbtPlan(sj, pl, book, part); if (plan === false) return;   // da lam / da on het
         const fallback = part && !lp ? `${partName(part)} – bài gần nhất đã học trên lớp (xem vở ghi): ôn bài, làm bài tập ${book} của bài đó` : 'Phần bài học ' + fmt(pl);
-        out.push({id:'v:'+sj+':'+due+':'+book, virtual:true, book, part, lessonNo: (lp||{}).lesson, subject:sj, source:src, content:(plan || fallback) + (k>1 && sh[w] && sh[w][sj]?' (làm sớm)':'') + (k<=0?' (chưa làm từ buổi trước)':''), due, assigned:pl, ...(van ? {planDay: pl} : {}), prio:'P2', status:'todo', note:''});
+        out.push({id:'v:'+sj+':'+due+':'+book, virtual:true, book, part, lessonNo: (lp||{}).lesson, subject:sj, source:src, content:(plan || fallback) + (k>1 && sh[w] && sh[w][sj]?' (làm sớm)':'') + (k<=0?' (chưa làm từ buổi trước)':''), due, assigned:pl, ...(van ? {planDay: pl, min: Math.min(30, 15 * (String(plan||'').match(/BT\d+|Viết \d+|Nói \d+/g) || [1]).length)} : {}), prio:'P2', status:'todo', note:''});
       });
     });
   }
@@ -2969,6 +2969,13 @@ function spSnap(t){ const o = {}; ['subject','content','lessonNo','book','source
 // Ba 28/12: mon Van KHONG hien san kien thuc cho con – chi hien cau hoi + so trang de con mo sach tim, ghi vao vo; them 1 cau 'nghi sau' (van dung).
 //   keys[..].find[i] = cau hoi ung voi knowledge[i] (khong co -> tu lay phan truoc dau ':'); keys[..].think = [{q, page}]. De cuong cuoi ki (ck1Memo) khong ap dung. App ba van thay du kien thuc.
 const isFindSj = sj => sj === 'Văn';
+// Ba 28/12: muc luc con cua bai Van (5.1 Co To … 5.6) = lessons[].parts [{no, t, pages}] trong van-sgk. Con chon '5.3' -> luu lesson '5', part '5.3 – …', trang (neu con bo trong) lay theo muc luc.
+const vanParts = () => { const c = catOf('Văn', 'SGK'); return c ? c.lessons.flatMap(L => (L.parts || []).map(p => ({...p, L: String(L.no)}))) : []; };
+const vanPartAt = (no, pages) => { const m = Math.max(0, ...(String(pages || '').match(/\d+/g) || []).map(Number)); return m ? vanParts().filter(p => p.L === String(no)).find(p => +String(p.pages).match(/\d+$/)[0] >= m) : null; };
+function vanSub(ev){
+  const P = vanParts(), xs = String(ev.lesson || '').split(/\s*,\s*/).filter(Boolean), hit = xs.map(x => P.find(p => p.no === x)).filter(Boolean); if (!hit.length) return ev;
+  return {...ev, lesson: [...new Set(xs.map(x => (P.find(p => p.no === x) || {L: x}).L))].join(', '), pages: ev.pages || hit.map(p => p.pages).join(', '), part: [hit.map(p => p.no + ' – ' + p.t).join('; '), ev.part].filter(Boolean).join(' · ')};
+}
 /* Ba 28/12: SOAN BAI Van – chieu truoc ngay co tiet Van, giao bai soan cho phan SAP hoc; tong so tiet cua bai soan = so tiet Van ngay do.
    keys['soan-…'].soan = {ord, lesson, from, tiet}: from = trang bat dau (con nhap da hoc toi trang do -> coi nhu lop da hoc phan nay). Khong thanh bai no: qua buoi hoc thi tu an. */
 var SOAN_FROM = '2026-12-29';
@@ -2979,6 +2986,7 @@ function soanWork(day){
   const pg = Math.max(0, ...S.progress.filter(p => p.subject === 'Văn' && p.date <= day && String(p.lesson) === String(last.lesson)).flatMap(p => (String(p.pages || '').match(/\d+/g) || []).map(Number)));
   let left = n; const out = [];
   Object.entries(S.keys || {}).filter(([, k]) => k && k.soan).sort((a, b) => a[1].soan.ord - b[1].soan.ord).forEach(([id, k]) => { const s = k.soan;
+    if (S.tasks.some(t => t.keyId === id && t.due === due && t.status !== 'dropped')){ left -= s.tiet || 1; return; }   // da giao cho dung buoi nay
     if (left <= 0 || no(s.lesson) < no(last.lesson) || (String(s.lesson) === String(last.lesson) && s.from <= pg)) return;   // lop da hoc phan nay
     left -= s.tiet || 1; if (S.tasks.some(t => t.keyId === id)) return;   // da giao / da soan (lop chua hoc toi) -> tinh vao so tiet, khong giao lai
     out.push({id: 'v:Văn:' + due + ':' + id, virtual: true, subject: 'Văn', source: 'P', content: k.soan.content, due, assigned: day, planDay: day, expire: true, prio: 'P2', status: 'todo', lessonNo: '', keyId: id, noQuiz: true, min: k.soan.min, note: ''}); });
@@ -3037,7 +3045,7 @@ function kidLessons(){
   SUBJECTS.forEach(sj => {
     const c = catOf(sj, 'SGK') || catOf(sj, 'SBT'); if (!c) return;
     const seen = new Set(), list = [];
-    c.lessons.forEach(L => { const no = String(L.no); if (!no || seen.has(no)) return; seen.add(no); list.push({no, t: u(lessonLabel(L)).slice(0, 90)}); });
+    c.lessons.forEach(L => { const no = String(L.no); if (!no || seen.has(no)) return; seen.add(no); if ((L.parts || []).length) L.parts.forEach(p => list.push({no: p.no, t: u(p.no + ' – ' + p.t + ' (tr.' + p.pages + ')').slice(0, 90)})); else list.push({no, t: u(lessonLabel(L)).slice(0, 90)}); });
     if (!list.length) return;
     // ba 10/12: muc trung ten (vd nhieu 'Luyện tập chung') -> them chuong de con phan biet
     const cnt = {}; list.forEach(x => cnt[x.t] = (cnt[x.t] || 0) + 1);
@@ -3045,7 +3053,7 @@ function kidLessons(){
     // bai gan nhat cua tung phan (LS & DL; Toan chi 1 phan) -> app con dua len nhom 'Gan day'
     const last = [], seenK = new Set(), nos = new Set(list.map(x => x.no));
     S.progress.filter(p => p.subject === sj && p.lesson && p.date <= TODAY).sort((a, b) => String(b.date).localeCompare(String(a.date)))
-      .forEach(p => String(p.lesson).split(/\s*,\s*/).reverse().forEach(no => { const kk = /^(LS|DL)\d/.test(no) ? no.slice(0, 2) : '*'; if (!seenK.has(kk) && nos.has(no)){ seenK.add(kk); last.push(no); } }));
+      .forEach(p => String(p.lesson).split(/\s*,\s*/).reverse().forEach(no => { if (sj === 'Văn') no = (vanPartAt(no, p.pages) || {no}).no; const kk = /^(LS|DL)\d/.test(no) ? no.slice(0, 2) : '*'; if (!seenK.has(kk) && nos.has(no)){ seenK.add(kk); last.push(no); } }));
     o[sj] = {last: last.slice(0, 2), list};
   });
   return o;
@@ -3142,6 +3150,7 @@ async function applyKid(ev){
   }
   if (ev.type === 'progress'){
     const sj = ev.subject; if (!sj) return;
+    if (sj === 'Văn') ev = vanSub(ev);   // '5.3' -> bai 5, trang + phan theo muc luc con
     // Tinh huong tiet hoc (ba 29/10): 'off' = duoc nghi tiet -> ghi tiet bi huy (giong nut 'Khong hoc hom nay'); on thi / kiem tra / chua bai -> khong co bai moi
     const cx = cancelledOn(day);
     if (ev.mode === 'off'){ if (!cx.includes(sj)) await metaMerge({cancelled: {[day]: cx.concat([sj])}}); return; }
@@ -3236,7 +3245,7 @@ const VT = {defs: {}, img: {}, d: {}};
 const VT_LV = [['dat', '✓ Đạt'], ['gan', '◐ Gần đạt'], ['chua', '✗ Chưa đạt']];
 const vietEvs = t => KID.events.filter(e => e.type === 'viet' && (e.taskId === t.id || (t.fromV && e.taskId === t.fromV)));
 // Bai cho ba duyet: lan gui moi nhat cua moi de chua co nhan xet da duyet
-function vietWait(){ const m = {}; KID.events.filter(e => e.type === 'viet').forEach(e => { m[e.vietId] = e; }); return Object.values(m).filter(e => { const G = KID.grades[e.id]; return !G || G.draft; }); }
+function vietWait(){ const m = {}; KID.events.filter(e => e.type === 'viet').forEach(e => { m[e.vietId === 'sbt-van' ? e.vietId + (e.text || e.taskId) : e.vietId] = e; }); return Object.values(m).filter(e => { const G = KID.grades[e.id]; return !G || G.draft; }); }
 async function vietDefLoad(id){ if (VT.defs[id]) return; VT.defs[id] = {criteria: []}; try{ const g = await GH.kidGet('bai-viet/' + id + '.json'); if (g.obj){ VT.defs[id] = g.obj; render(); } else delete VT.defs[id]; }catch(e){ delete VT.defs[id]; } }
 async function vietImgLoad(files){ for (const f of files) if (!VT.img[f]){ VT.img[f] = 'wait'; try{ VT.img[f] = await GH.kidImg(f); }catch(e){ VT.img[f] = 'err'; } } render(); }
 const vietForm = e => { const G = KID.grades[e.id] || {}, d = VT.d[e.id] || {}; return {levels: {...(G.levels || {}), ...(d.levels || {})}, good: d.good ?? G.good ?? '', fix: d.fix ?? (G.fix || []).join('\n'), ask: d.ask ?? G.ask ?? '', comment: d.comment ?? G.comment ?? ''}; };
@@ -3246,8 +3255,9 @@ function vietLineHTML(e, noImg){
   if (open && files.some(f => !VT.img[f])) setTimeout(() => vietImgLoad(files), 0);
   const st = !G ? '<b style="color:var(--p1)">chưa chấm</b> – nhắn Claude “chấm bài viết”, hoặc ba tự chấm bên dưới' : G.draft ? '<b style="color:var(--p1)">Claude đã chấm nháp – chờ ba duyệt</b>' : G.retake ? '📷 đã nhờ con chụp lại' : `<b style="color:var(--ok)">đã gửi nhận xét</b> ${stamp0At(G.at)}`;
   const ta = (k, n, r, ph) => `<label style="display:block;margin-top:8px"><b>${n}</b><textarea rows="${r}" data-vt="${esc(e.id)}" data-k="${k}" placeholder="${ph}" style="width:100%;margin-top:3px">${esc(F[k])}</textarea></label>`;
-  return `<details ${open ? 'open' : ''} data-kidq="vt${esc(e.id)}"><summary style="cursor:pointer">${/^soan-/.test(e.vietId) ? '📖 Bài soạn' : e.round >= 2 ? '✍️ Bản sửa' : '✍️ Bài viết'} <b>${esc(e.title || '')}</b> (${files.length} ảnh, ${hhmm(e.at)}): ${st}</summary>
+  return `<details ${open ? 'open' : ''} data-kidq="vt${esc(e.id)}"><summary style="cursor:pointer">${/^soan-/.test(e.vietId) ? '📖 Bài soạn' : /^sbt-/.test(e.vietId) ? '📒 SBT' : /-b\d+$/.test(e.vietId) ? '✍️ Viết' : e.round >= 2 ? '✍️ Bản sửa' : '✍️ Bài viết'} <b>${esc(/^sbt-/.test(e.vietId) ? e.text || '' : e.title || '')}</b> (${files.length ? files.length + ' ảnh, ' : ''}${hhmm(e.at)}): ${st}</summary>
     ${D && D.prompt ? `<p style="margin:8px 0"><b>Đề:</b> ${esc(D.prompt)}</p>` : ''}
+    ${e.body ? `<div style="white-space:pre-wrap;border:1px solid var(--line);border-radius:8px;padding:10px;margin:8px 0;max-height:320px;overflow:auto">${esc(e.body)}</div>` : ''}
     <div style="display:flex;gap:10px;flex-wrap:wrap;margin:8px 0">${files.map((f, i) => { const s = VT.img[f]; return s && s.startsWith('data:') ? `<img src="${s}" alt="Trang ${i + 1} bài làm của con" data-act="vtZoom" data-f="${esc(f)}" style="width:${VT.zoom === f ? '100%' : '200px'};max-width:100%;border:1px solid var(--line);border-radius:8px;cursor:zoom-in">` : `<span class="muted">${s === 'err' ? 'Không tải được ảnh ' + (i + 1) : 'Đang tải ảnh ' + (i + 1) + '…'}</span>${s === 'err' ? `<button class="btn ghost xs" data-act="vtImg" data-ev="${esc(e.id)}">Tải lại</button>` : ''}`; }).join('')}</div>
     ${G && G.read ? `<details style="margin:6px 0"><summary class="muted" style="cursor:pointer">Chữ Claude đọc được từ ảnh (kiểm tra nếu nghi đọc nhầm)</summary><p style="white-space:pre-wrap">${esc(G.read)}</p></details>` : ''}
     ${((D && D.criteria) || []).map(c => `<div class="row" style="gap:6px;margin-top:6px"><span style="min-width:170px">${esc(c.n)}</span>${VT_LV.map(([k, n]) => `<button class="btn ${F.levels[c.k] === k ? '' : 'ghost'} xs" aria-pressed="${F.levels[c.k] === k}" data-act="vtLv" data-ev="${esc(e.id)}" data-k="${esc(c.k)}" data-v="${k}">${n}</button>`).join('')}</div>`).join('')}
@@ -3280,7 +3290,7 @@ function kidPanelHTML(day){
     : e.type === 'read' ? `📖 Đã đọc kiến thức – ${esc(e.text || '')}`
     : e.type === 'check' ? `✔ Tự kiểm tra kết quả <b>${esc(e.subject)}</b> ${esc(e.book || '')} – ${esc(e.title || '')} (lần ${e.attempt}): <b>${e.got}/${e.max}</b> ý đúng${Object.values(e.res || {}).some(v => v.r === 'wrong') ? ' · ' + Object.entries(e.res).filter(([k, v]) => v.r === 'wrong').map(([k]) => k).join(', ') + ' sai' : ''}`
     : e.type === 'quiz' ? quizLineHTML(e)
-    : e.type === 'viet' ? `✍️ Gửi ${e.round >= 2 ? 'bản sửa' : 'bài viết'} <b>${esc(e.subject)}</b> – ${esc(e.title || '')} (${(e.files || []).length} ảnh)`
+    : e.type === 'viet' ? `✍️ Gửi ${/^soan-/.test(e.vietId) ? 'bài soạn' : /^sbt-/.test(e.vietId) ? 'bài SBT' : e.round >= 2 ? 'bản sửa' : 'bài viết'} <b>${esc(e.subject)}</b> – ${esc(e.title || '')}${(e.files || []).length ? ` (${e.files.length} ảnh)` : ''}`
     : e.type === 'ontap' ? `📚 Ôn tập HK-I <b>${esc(e.subject || '')}</b>: ${e.got}/${e.max} ý đúng (lần ${e.attempt})`
     : e.type === 'start' ? '▶️ Con bắt đầu học' : e.type === 'finish' ? `🏁 Con báo đã xong buổi học${e.text ? ' – ' + esc(e.text) : ''}`
     : e.type === 'note' ? `💬 Con nhắn ba: <b>${esc(e.text || '')}</b>` : e.type === 'redeem' ? `🎁 Con xin đổi thưởng: <b>${esc(e.name || '')}</b> (🏅 ${esc(e.cost)})` : e.type === 'redeemCancel' ? '↩️ Con huỷ phiếu đổi thưởng' : esc(e.type);
