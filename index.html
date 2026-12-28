@@ -302,6 +302,7 @@ mark.kwm{background:#ffe066;color:inherit;border-radius:4px;padding:0 3px;font-w
 .vpick{position:relative;overflow:hidden;cursor:pointer}.vpick input{position:absolute;inset:0;opacity:0;cursor:pointer;font-size:0}.vpick:focus-within{outline:3px solid var(--violet);outline-offset:2px}
 .kfind{margin:12px 16px;padding-left:22px}.kcard .kfind li{display:list-item;padding:4px 0;margin:0;border:0}.kcard .kfind li:before{content:none}
 .kguide{background:var(--grid);border-radius:10px;padding:8px 10px;margin-bottom:8px}
+.kwhy{border-radius:10px;padding:8px 12px;margin-top:8px;font-size:15px;line-height:1.5}.kwhy.ok{background:var(--ok-soft)}.kwhy.no{background:var(--no-soft)}
 .chip.kc-ok{background:var(--ok-soft);color:var(--ok)}.chip.kc-no{background:var(--no-soft);color:var(--no)}.chip.kc-wait{background:var(--mid-soft);color:var(--mid)}
 .kpart.k-wrong .kq{color:var(--no)}
 .qcard{background:var(--card);border:2px solid var(--line);border-radius:var(--r-md);padding:14px 16px}
@@ -940,6 +941,7 @@ function ktOf(t){
 }
 // Chi kiem tra dung cac cau da giao trong bai: "cau 3.19, 3.21" / "3.9–3.12" / "lam lai cau sai 3.21a". Khong ghi cau nao -> ca bai.
 function ktScope(t, kt){
+  if (kt.soan) return kt.items;   // bai SGK Tieng Anh truoc buoi hoc: file da cat dung phan
   const txt = String((t.snap && t.snap.content) || t.text || ''), i = txt.search(kt.subject === 'Văn' ? /câu|bài tập|làm\s/i : /câu|bài tập/i), tail = i >= 0 ? txt.slice(i) : '';
   const want = new Set();
   tail.replace(/(\d+\.\d+)([a-h])?(?:\s*[–-]\s*(\d+\.\d+))?/g, (m, a, sub, b) => {
@@ -976,17 +978,35 @@ function ktState(t){
   if (r2) Object.entries(r2.res || {}).forEach(([k, v]) => { st[k] = {...(st[k] || {}), r2: v, fin: v}; });
   return {r1, r2, st, wrong1: r1 ? Object.keys(r1.res || {}).filter(k => r1.res[k].r === 'wrong') : []};
 }
-// Ba 28/12: Tieng Anh tu DIEN thay vi chon A–D. p.type 'fill': sec.ans[id] = [cac cach viet duoc chap nhan]. Bo qua hoa/thuong, dau cau, n't = not.
-const fillNorm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase().replace(/[\u2018\u2019\u02bc`´]/g, "'").replace(/\bcan't\b/g, 'can not').replace(/\bcannot\b/g, 'can not').replace(/n't\b/g, ' not').replace(/[^a-z0-9']+/g, ' ').trim();
+// Ba 28/12: Tieng Anh tu DIEN thay vi chon A–D. p.type 'fill': sec.ans[id] = [cac cach viet duoc chap nhan]. Bo qua dau cau, n't = not; CO phan biet hoa / thuong ('case').
+const fillNorm = (s, keep) => { let x = String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').replace(/[\u2018\u2019\u02bc`´]/g, "'"); if (!keep) x = x.toLowerCase(); return x.replace(/\b(c)an(?:'t|not)\b/gi, '$1an not').replace(/n't\b/gi, ' not').replace(/[^A-Za-z0-9']+/g, ' ').trim(); };
 function lev(a, b){ let p = Array.from({length: b.length + 1}, (_, i) => i); for (let i = 1; i <= a.length; i++){ const c = [i]; for (let j = 1; j <= b.length; j++) c[j] = Math.min(p[j] + 1, c[j-1] + 1, p[j-1] + (a[i-1] === b[j-1] ? 0 : 1)); p = c; } return p[b.length]; }
-function fillGrade(v, ans){ const x = fillNorm(v), A = ans.map(fillNorm); if (A.includes(x)) return 'ok'; return A.some(a => a.length >= 4 && lev(x, a) <= (a.length >= 8 ? 2 : 1)) ? 'near' : 'wrong'; }
+function fillGrade(v, ans){ const x = fillNorm(v), A = ans.map(a => fillNorm(a)); if (A.includes(x)) return ans.some(a => fillNorm(a, true) === fillNorm(v, true)) ? 'ok' : 'case'; return A.some(a => a.length >= 4 && lev(x, a) <= (a.length >= 8 ? 2 : 1)) ? 'near' : 'wrong'; }
+// Loi chu hoa / thuong: noi ro tu nao, vi sao
+function caseWhy(v, ans){
+  const a = ans.find(a => fillNorm(a) === fillNorm(v)); if (!a) return '';
+  const tok = s => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[\u2018\u2019\u02bc`´]/g, "'").replace(/[^A-Za-z0-9']+/g, ' ').trim().split(' ');
+  let x = tok(v), y = tok(a); const out = []; if (x.length !== y.length || x.join(' ').toLowerCase() !== y.join(' ').toLowerCase()){ x = fillNorm(v, true).split(' '); y = fillNorm(a, true).split(' '); }
+  y.forEach((w, i) => { if (x[i] === w) return; const up = /^[A-Z]/.test(w), rest = (x[i] || '').slice(1) !== w.slice(1);
+    out.push(up && /^[A-Z]/.test(x[i]) && rest ? `“${x[i]}” chỉ viết hoa chữ cái đầu: “${w}”.` : up ? (i === 0 && y.length > 2 ? `Đầu câu phải viết hoa: “${w}”, không phải “${x[i]}”.` : `“${x[i]}” phải viết hoa chữ cái đầu: “${w}” (đứng đầu câu, hoặc là tên riêng, tên tháng, tên nước).`) : `“${x[i]}” viết thường: “${w}”, vì không đứng đầu câu và không phải tên riêng.`); });
+  return out.join(' ');
+}
+// Vi sao dung / sai (ba 28/12, Tieng Anh: sec.why[id] = [giai thich, goi y]). Con luot lam lai: chi goi y, khong lo dap an. "Em chua lam duoc": chi goi y.
+function ktWhyHTML(sec, p, s, more){
+  const w = (sec.why || {})[p.id]; if (!w || !s) return '';
+  const f = s.fin, a = sec.ans[p.id], right = p.type === 'fill' ? a[0] : p.opts[a], g = p.type === 'fill' && typeof f.v === 'string' && f.r === 'wrong' ? fillGrade(f.v, a) : '', box = (c, t) => `<div class="kwhy ${c}">${t}</div>`;
+  if (f.r === 'ok') return box('ok', `<b>✓ Vì sao đúng:</b> ${esc(w[0])}`);
+  if (f.r === 'skip') return box('no', `<b>💡 Gợi ý:</b> ${esc(w[1])}`);
+  const loi = g === 'case' ? 'Đúng từ rồi, nhưng sai chữ hoa / thường. ' + caseWhy(f.v, a) : g === 'near' ? 'Gần đúng: sai 1–2 chữ cái. Đọc lại từng chữ, xem có thiếu -s, -ing không.' : '';
+  return more ? box('no', `<b>✗ Vì sao sai:</b> ${esc(loi || `“${f.v}” chưa đúng ở đây. ` + w[1])}`) : box('no', `${loi ? `<b>✗ Vì sao sai:</b> ${esc(loi)}<br>` : ''}<b>Đáp án đúng:</b> ${esc(right)}<br><b>Vì sao:</b> ${esc(w[0])}`);
+}
 const ktVal = (D, p) => { const v = D.a[p.id]; return p.type === 'fill' && (typeof v !== 'string' || !v.trim()) ? undefined : v; };   // nhap cu (so thu tu phuong an) cua cau nay da doi sang dien -> bo
 const ktReveal = r1 => !!(r1 && S.grades[r1.id] && S.grades[r1.id].reveal);
 function ktBtnHTML(t, day){
   const kt = ktOf(t); if (!kt) return '';
   const parts = ktParts(ktScope(t, kt)), K = ktState(t);
   if (!K.r1){ const D = ktDraftPeek(t), n = D ? parts.filter(p => ktVal(D, p) !== undefined).length : 0, fill = parts.some(p => p.type === 'fill');
-    return `<div class="ktbtn"><button class="btn ${n ? 'line' : 'hi'}" data-act="ktOpen" data-id="${esc(t.id)}" data-day="${day}">✔ Kiểm tra kết quả</button><span class="small muted">${n ? `đã làm ${n}/${parts.length} ý · chưa nộp` : `${parts.length} ý · làm vào vở xong thì ${fill ? 'gõ' : 'chọn'} kết quả`}</span></div>`; }
+    return `<div class="ktbtn"><button class="btn ${n ? 'line' : 'hi'}" data-act="ktOpen" data-id="${esc(t.id)}" data-day="${day}">${kt.subject === 'Tiếng Anh' ? '✔ Tự chấm bài' : '✔ Kiểm tra kết quả'}</button><span class="small muted">${n ? `đã làm ${n}/${parts.length} ý · chưa nộp` : `${parts.length} ý · làm ${kt.soan ? 'trong SGK' : kt.subject === 'Tiếng Anh' && kt.book === 'SBT' ? 'trong SBT' : 'vào vở'} xong thì ${fill ? 'gõ' : 'chọn'} kết quả`}</span></div>`; }
   const fin = Object.values(K.st).map(x => x.fin.r), ok = fin.filter(r => r === 'ok').length, bad = fin.filter(r => r === 'wrong').length, wait = fin.filter(r => r === 'skip' || r === 'self').length;
   const redo = !K.r2 && K.wrong1.length;
   return `<div class="ktbtn"><button class="btn line" data-act="ktOpen" data-id="${esc(t.id)}" data-day="${day}">${redo ? '🔁 Làm lại ' + K.wrong1.length + ' ý sai' : '📊 Xem kết quả kiểm tra'}</button>
@@ -997,17 +1017,17 @@ function viewCheck(){
   const t = ktTask(), kt = t && ktOf(t);
   if (!kt) return `<div class="panel" style="margin-top:20px"><p>Không tìm thấy bài kiểm tra.</p><button class="btn" data-tab="home">Về Hôm nay</button></div>`;
   const items = ktScope(t, kt), parts = ktParts(items), K = ktState(t), D = ktDraft(t), rev = ktReveal(K.r1);
-  let sec = null; if (rev){ try{ sec = unhide(kt.sec); }catch(e){} }
+  let sec = null, wsec = null; try{ wsec = unhide(kt.sec); }catch(e){} if (rev) sec = wsec; if (!(wsec && wsec.why)) wsec = null;
   // che do: 'do1' (luot 1) | 'do2' (lam lai y sai) | 'res'
   const mode = !K.r1 ? 'do1' : (!K.r2 && K.wrong1.length && S.kRedo) ? 'do2' : 'res';
   const editable = p => mode === 'do1' || (mode === 'do2' && K.wrong1.includes(p.id));
   const pick = p => ktVal(D, p), hasFill = parts.some(p => p.type === 'fill');
   const nDone = parts.filter(p => (mode === 'do1' || editable(p)) && pick(p) !== undefined).length, nNeed = mode === 'do1' ? parts.length : K.wrong1.length;
-  const chip = v => !v ? '' : v.r === 'ok' ? '<span class="chip kc-ok">✓ Đúng</span>' : v.r === 'wrong' ? (v.near ? '<span class="chip kc-wait">✎ Gần đúng – xem lại chính tả / đuôi từ</span>' : '<span class="chip kc-no">✗ Sai</span>') : '<span class="chip kc-wait">⏳ Chờ ba</span>';
+  const chip = v => !v ? '' : v.r === 'ok' ? '<span class="chip kc-ok">✓ Đúng</span>' : v.r === 'wrong' ? (v.cap ? '<span class="chip kc-wait">🔠 Đúng từ, sai chữ hoa / thường</span>' : v.near ? '<span class="chip kc-wait">✎ Gần đúng – xem lại chính tả / đuôi từ</span>' : '<span class="chip kc-no">✗ Sai</span>') : '<span class="chip kc-wait">⏳ Chờ ba</span>';
   const SELF = {ok: 'Em làm được', unsure: 'Chưa chắc', no: 'Em chưa làm được'};
   const partHTML = p => {
     const s = K.st[p.id], ed = editable(p), v = pick(p);
-    const status = mode === 'res' || (mode === 'do2' && !ed) ? `${chip(s && s.r1)}${s && s.r2 ? ' → lần 2 ' + chip(s.r2) : ''}` : (mode === 'do2' && ed ? (s && s.r1 && s.r1.near ? '<span class="chip kc-wait">✎ Lần 1 gần đúng – xem lại chính tả / đuôi từ</span>' : `<span class="chip kc-no">Lần 1 sai – ${p.type === 'fill' ? 'gõ' : 'chọn'} lại</span>`) : '');
+    const status = mode === 'res' || (mode === 'do2' && !ed) ? `${chip(s && s.r1)}${s && s.r2 ? ' → lần 2 ' + chip(s.r2) : ''}` : (mode === 'do2' && ed ? (s && s.r1 && s.r1.cap ? '<span class="chip kc-wait">🔠 Lần 1 sai chữ hoa / thường</span>' : s && s.r1 && s.r1.near ? '<span class="chip kc-wait">✎ Lần 1 gần đúng – xem lại chính tả / đuôi từ</span>' : `<span class="chip kc-no">Lần 1 sai – ${p.type === 'fill' ? 'gõ' : 'chọn'} lại</span>`) : '');
     let body = '';
     if (p.type === 'self'){
       body = `<div class="small kguide">💡 ${esc(p.guide)}</div>` + (ed ? `<div class="kopts">${Object.entries(SELF).map(([k, n]) => `<button class="opt sm" aria-pressed="${v === k}" data-act="ktPick" data-p="${esc(p.id)}" data-v="${k}">${n}</button>`).join('')}</div>`
@@ -1022,20 +1042,20 @@ function viewCheck(){
       body = `<div class="small">Con ${p.type === 'fill' ? 'viết' : 'chọn'}: <b>${mathH(show(s.r1 || s.fin))}</b>${s.r2 ? ` · lần 2: <b>${mathH(show(s.r2))}</b>` : ''}</div>`;
     }
     const ans = sec && p.type === 'fill' && sec.ans[p.id] ? `<div class="model"><b>Đáp án ba cho xem:</b> ${esc(sec.ans[p.id][0])}</div>` : sec && p.type === 'mcq' && sec.ans[p.id] !== undefined ? `<div class="model"><b>Đáp án ba cho xem:</b> ${mathH(p.opts[sec.ans[p.id]])}</div>` : '';
-    return `<div class="kpart ${s && mode !== 'do1' ? 'k-' + s.fin.r : ''}"><div class="kq"><b>${esc(p.label)}</b> ${mathH(p.q)} ${status}</div>${body}${ans}</div>`;
+    return `<div class="kpart ${s && mode !== 'do1' ? 'k-' + s.fin.r : ''}"><div class="kq"><b>${esc(p.label)}</b> ${mathH(p.q)} ${status}</div>${body}${ans}${wsec && mode !== 'do1' ? ktWhyHTML(wsec, p, s, !K.r2 && K.wrong1.includes(p.id)) : ''}</div>`;
   };
-  const cards = items.map(it => `<div class="qcard"><div class="qlab"><b>${/^câu/i.test(it.ex) ? '' : 'Câu '}${esc(it.ex)}</b></div><div class="qp">${mathH(it.prompt)}</div>${it.parts.map(partHTML).join('')}</div>`).join('');
+  const cards = items.map(it => `<div class="qcard"><div class="qlab"><b>${/^câu/i.test(it.ex) || kt.soan ? '' : 'Câu '}${esc(kt.soan ? it.ex.replace(/ – (?=\d)/, ' – Bài ').replace(/^((?:Looking Back|Skills [12]|Communication|Language|Skills)) (\d)$/, '$1 – Bài $2') : it.ex)}</b></div><div class="qp">${mathH(it.prompt)}</div>${it.parts.map(partHTML).join('')}</div>`).join('');
   let sum = '';
   if (mode !== 'do1'){ const fin = Object.values(K.st).map(x => x.fin.r), ok = fin.filter(r => r === 'ok').length, bad = fin.filter(r => r === 'wrong').length, wait = fin.length - ok - bad;
     sum = `<div class="panel"><h2 style="margin:0">${bad ? '💪' : wait ? '👍' : '🌟'} ${ok}/${fin.length} ý đúng</h2>
       <p class="small" style="margin:6px 0 0">${bad ? `<b style="color:var(--no)">${bad} ý sai</b> · ` : ''}${wait ? `<b style="color:var(--mid)">${wait} ý chờ ba hỗ trợ</b> · ` : ''}Lần 1 nộp ${hm(K.r1.at)}${K.r2 ? ' · lần 2 nộp ' + hm(K.r2.at) : ''}</p>
-      ${!K.r2 && K.wrong1.length && mode === 'res' ? `<p class="small" style="margin:8px 0 0">Con xem lại vở các ý sai, tìm chỗ nhầm rồi làm lại <b>1 lần</b>. Máy không cho xem đáp án.</p><div class="actions"><button class="btn" data-act="ktRedo">🔁 Làm lại ${K.wrong1.length} ý sai</button></div>` : ''}
-      ${K.r2 || !K.wrong1.length ? `<p class="small" style="margin:8px 0 0">${rev ? '👀 Ba đã mở đáp án – con đối chiếu từng ý bên dưới.' : bad || wait ? 'Các ý sai / chờ ba: tối ba xem vở cùng con. Đáp án chỉ hiện khi ba mở.' : 'Đúng hết rồi! 🎉'}</p>` : ''}</div>`; }
+      ${!K.r2 && K.wrong1.length && mode === 'res' ? `<p class="small" style="margin:8px 0 0">Con xem lại ${kt.soan ? 'sách' : 'vở'} các ý sai, tìm chỗ nhầm rồi làm lại <b>1 lần</b>. ${wsec ? 'Đọc “Vì sao sai” bên dưới trước khi làm lại. Đáp án hiện sau lần 2.' : 'Máy không cho xem đáp án.'}</p><div class="actions"><button class="btn" data-act="ktRedo">🔁 Làm lại ${K.wrong1.length} ý sai</button></div>` : ''}
+      ${K.r2 || !K.wrong1.length ? `<p class="small" style="margin:8px 0 0">${rev ? '👀 Ba đã mở đáp án – con đối chiếu từng ý bên dưới.' : wsec && bad ? 'Con đọc “Vì sao” ở từng ý sai, rồi sửa bằng bút khác màu vào sách.' : bad || wait ? 'Các ý sai / chờ ba: tối ba xem vở cùng con. Đáp án chỉ hiện khi ba mở.' : 'Đúng hết rồi! 🎉'}</p>` : ''}</div>`; }
   const head = `<div class="panel quizhead" style="margin-top:20px;${sjStyle(kt.subject)}">
       <button class="btn line" data-tab="home" style="float:right">← Về Hôm nay</button>
-      <div class="small" style="font-weight:700">${ic(kt.subject)} ${esc(kt.subject)} ${esc(kt.book)} · ✔ Kiểm tra kết quả</div>
+      <div class="small" style="font-weight:700">${ic(kt.subject)} ${esc(kt.subject)} ${esc(kt.book)} · ${kt.subject === 'Tiếng Anh' ? '✔ Tự chấm bài' : '✔ Kiểm tra kết quả'}</div>
       <h2>${esc(kt.title)}</h2>
-      <p class="small" style="margin:6px 0 0">${mode === 'do1' ? `Con làm bài vào vở trước, xong ý nào thì ${hasFill ? 'gõ' : 'chọn'} kết quả ý đó. ${hasFill ? '<b>Tự nhớ rồi gõ</b>, chưa nhớ thì xem lại sách rồi gấp sách và gõ. ' : ''}Không giới hạn thời gian. Xong hết bấm <b>Nộp bài</b> để biết ý nào đúng, ý nào sai.` : mode === 'do2' ? 'Lần 2: chỉ làm lại các ý sai. Sau lần này máy không cho làm lại nữa.' : ''}</p>
+      <p class="small" style="margin:6px 0 0">${mode === 'do1' ? `Con làm bài ${kt.soan ? 'bằng bút chì vào SGK' : wsec && kt.book === 'SBT' ? 'vào SBT' : 'vào vở'} trước, xong ý nào thì ${hasFill ? 'gõ' : 'chọn'} kết quả ý đó. ${hasFill ? kt.soan ? 'Gõ <b>đúng như con đã viết trong sách</b>. ' : '<b>Tự nhớ rồi gõ</b>, chưa nhớ thì xem lại sách rồi gấp sách và gõ. ' : ''}${wsec && hasFill ? 'Máy <b>phân biệt chữ hoa và chữ thường</b>. ' : ''}Không giới hạn thời gian. Xong hết bấm <b>Nộp bài</b> để biết ý nào đúng, ý nào sai${wsec ? ' và vì sao' : ''}.${kt.note ? `<br>📌 ${esc(kt.note)}` : ''}` : mode === 'do2' ? 'Lần 2: chỉ làm lại các ý sai. Sau lần này máy không cho làm lại nữa.' : ''}</p>
       ${mode !== 'res' ? `<div class="bar" style="margin-top:10px;background:rgba(255,255,255,.7)"><i style="width:${pct(nDone, nNeed)}%"></i></div><div class="small" style="margin-top:4px">Đã làm ${nDone}/${nNeed} ý</div>` : ''}
     </div>`;
   const bar = mode === 'res' ? '' : `<div class="panel submitbar">${S.kConfirm ? `<p class="err" style="margin-top:0">Còn ${nNeed - nDone} ý chưa làm – các ý đó sẽ tính là "chưa làm được". Con nộp luôn?</p><div class="actions"><button class="btn line" data-act="ktBack">Làm tiếp</button><button class="btn" data-act="ktSubmit" data-force="1">📤 Vẫn nộp</button></div>`
@@ -1053,7 +1073,7 @@ function ktSubmit(force){
   todo.forEach(p => { const v = ktVal(D, p);
     if (p.type === 'self'){ res[p.id] = {r: 'self', v: v || 'no'}; return; }
     if (v === undefined || v === 'skip'){ res[p.id] = {r: 'skip'}; return; }
-    if (p.type === 'fill'){ const g = fillGrade(v, sec.ans[p.id]), t = v.trim(); res[p.id] = g === 'ok' ? {r: 'ok', v: t} : {r: 'wrong', v: t, ...(g === 'near' ? {near: true, err: 'Gần đúng – sai chính tả / đuôi từ'} : {err: (sec.err || {})[p.id] || ''}), right: sec.ans[p.id][0]}; return; }
+    if (p.type === 'fill'){ const g = fillGrade(v, sec.ans[p.id]), t = v.trim(); res[p.id] = g === 'ok' ? {r: 'ok', v: t} : {r: 'wrong', v: t, ...(g === 'case' ? {cap: true, err: 'Sai chữ hoa / thường'} : g === 'near' ? {near: true, err: 'Gần đúng – sai chính tả / đuôi từ'} : {err: (sec.err || {})[p.id] || ''}), right: sec.ans[p.id][0]}; return; }
     const ok = +v === sec.ans[p.id];
     res[p.id] = ok ? {r: 'ok', v: p.opts[v]} : {r: 'wrong', v: p.opts[v], err: (sec.err[p.id] || {})[v] || '', right: p.opts[sec.ans[p.id]]}; });
   const vals = Object.values(res), got = vals.filter(x => x.r === 'ok').length;

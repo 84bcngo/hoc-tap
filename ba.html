@@ -443,7 +443,7 @@ const earlyDays = (sj, due) => { const sh = tkbVer(due).shift, w = dow(due); ret
 const TKB = TKB_V4;   // TKB hien hanh (chi dung khi khong gan voi ngay cu the)
 const SUBJECTS = ['Toán','Văn','Tiếng Anh','KHTN','LS&ĐL','Công nghệ','GDCD','Tin học','GDĐP','Âm nhạc','Mĩ thuật','Thể dục','HĐTN','Khác'];
 const HEAVY = new Set(['Toán','Văn','Tiếng Anh','KHTN','LS&ĐL']);
-const SRC = {V:'Vở',S:'SBT',G:'SGK',W:'eNetViet',H:'Ôn/học thuộc',P:'Sản phẩm nộp',B:'Soạn bài / tập soạn'};   // P: bai ve, thiep, mo hinh, thuyet trinh, bao cao rieng...
+const SRC = {V:'Vở',S:'SBT',G:'SGK',W:'eNetViet',H:'Ôn/học thuộc',P:'Sản phẩm nộp',B:'Soạn bài / tập soạn',K:'Làm trong SGK'};   // P: bai ve, thiep, mo hinh, thuyet trinh, bao cao rieng...
 const DAYS = ['Chủ nhật','Thứ Hai','Thứ Ba','Thứ Tư','Thứ Năm','Thứ Sáu','Thứ Bảy'];
 const SHORT = ['CN','T2','T3','T4','T5','T6','T7'];
 const PILOT_START = '2026-09-28', PILOT_END = '2026-10-11';
@@ -629,7 +629,7 @@ function doneWork(sj, book, lesson){
   const src = book==='SGK' ? 'G' : 'S', pg = new Set(), ex = new Set();
   S.tasks.filter(t => t.subject===sj && t.status==='done').forEach(t => {
     const txt = String(t.content||'');
-    if (t.source===src && (sj!=='Văn' || String(t.lessonNo)===String(lesson))) (txt.match(sj==='Văn' ? /\bBT\d+|Viết \d+|Nói \d+/g : /\b\d+\.\d+\b|TN\d+/g) || []).forEach(e => ex.add(e));
+    if (t.source===src && ((sj!=='Văn' && sj!=='Tiếng Anh') || String(t.lessonNo)===String(lesson))) (txt.match(sj==='Tiếng Anh' ? /\b[A-G]\d[ab]?\b/g : sj==='Văn' ? /\bBT\d+|Viết \d+|Nói \d+/g : /\b\d+\.\d+\b|TN\d+/g) || []).forEach(e => ex.add(e));
     if (String(t.lessonNo)===String(lesson)){ const m = t.pg || (txt.match(PG_RE)||[])[1]; if (m) pagesOf(m).forEach(p => pg.add(p)); }   // trang da on: tinh chung SGK + SBT
   });
   return {pg, ex};
@@ -638,7 +638,7 @@ function doneWork(sj, book, lesson){
 // Lich giao cau theo tien do kien thuc (ba 21/10): L.exPages {cau: trang SGK chua kien thuc can dung}; cau chi giao khi da hoc toi trang do.
 // Moi buoi toi da perDay cau; cau da 'mo' ma chua giao thi de buoi sau. Khong co exPages -> moi cau mo tu dau (nhu cu).
 function exSchedule(sj, book, L, pl, part){
-  const cat = catOf(sj, book), n = sj==='Toán' && pl < NOPART_FROM ? (+(cat && cat.perDay) || (book==='SGK'?5:3)) * (part==='HH' && pl >= TOAN_PART_FROM ? 2 : 1) : sj==='Văn' && pl >= SOAN_FROM ? 2 : 99, all = L.ex || [], ep = L.exPages || {};   // ba 21/10: mon khac Toan giao het cau da du kien thuc
+  const cat = catOf(sj, book), n = sj==='Toán' && pl < NOPART_FROM ? (+(cat && cat.perDay) || (book==='SGK'?5:3)) * (part==='HH' && pl >= TOAN_PART_FROM ? 2 : 1) : sj==='Văn' && pl >= SOAN_FROM ? 2 : sj==='Tiếng Anh' && pl >= ANH_FROM ? 3 : 99, all = L.ex || [], ep = L.exPages || {};   // ba 21/10: mon khac Toan giao het cau da du kien thuc
   const prsL = S.progress.filter(p => p.subject===sj && String(p.lesson)===String(L.no) && p.date <= pl && (!part || partOf(sj, p.lesson)===part)).sort((a,b) => a.date.localeCompare(b.date) || (a._ord||0)-(b._ord||0));
   if (!prsL.length) return null;
   let extra = 0; const last = prsL[prsL.length-1];
@@ -649,7 +649,7 @@ function exSchedule(sj, book, L, pl, part){
   all.forEach(ex => { const need = +ep[ex] || 0; let k = Infinity; for (let j = 0; j < sessions; j++){ const up = unlockAt(j); if (!need || up===Infinity || up >= need){ k = j; break; } } uIdx[ex] = k; });
   const O = all.map((e,i) => ({e,i})).sort((a,b) => (uIdx[a.e]-uIdx[b.e]) || (a.i-b.i)).map(o => o.e);
   const cum = []; let a = 0;
-  for (let j = 0; j < sessions; j++){ const u = O.filter(e => uIdx[e] <= j).length; a = Math.min(u, a + n); cum.push(a); }
+  for (let j = 0; j < sessions; j++){ if (n===3 && sj==='Tiếng Anh' && (prsL[j]||{date:'9'}).date < ANH_FROM){ cum.push(0); continue; } const u = O.filter(e => uIdx[e] <= j).length; a = Math.min(u, a + n); cum.push(a); }
   return {O, cum, uIdx, sessions, n};
 }
 // Lop da chuyen sang bai khac (sau bai nay) -> bai nay coi nhu hoan tat (ba 21/10)
@@ -835,11 +835,11 @@ function defaultSBT0(day, ignoreStored){
     const due = addDays(day,k), w = dow(due); if (!w) continue;
     const prevLesson = (sj, tp) => { for (let i=1;i<=14;i++){ const x=addDays(due,-i), q=dow(x); if (q && tkbOf(x)[q].some(p=>p.s===sj) && (!tp || dayParts(sj, x).includes(tp))) return x; } return day; };
     [...new Set(tkbOf(due)[w].map(p=>p.s).filter(x=>AUTO_SUBJECTS.includes(x)))].forEach(sj => {
-      if (k > 3 && sj!=='Văn') return;
+      if (k > 3 && sj!=='Văn' && sj!=='Tiếng Anh') return;
       if (sj==='LS&ĐL' || (sj==='Toán' && due >= NOPART_FROM)) return;   // LS&DL (va Toan tu 9/11): giao theo bai hoc buoi sang (lsdlWork), khong doan phan
       const tps = sj==='Toán' && due >= TOAN_PART_FROM ? dayParts(sj, due) : [], tp = tps.includes('SH') ? 'SH' : (tps[0] || '');   // T6 co ca HH + SH: phan SH giao o day, HH do hhWork   // han nop truoc 22/10 giu cach cu   // Toan: buoi nop la Hinh hoc hay So hoc
       if (tp==='HH') return;   // Hinh hoc: giao theo bai hoc thu Sau, rai trong tuan (hhWork)
-      const sh = tkbVer(due).shift; const van = sj==='Văn' && due >= SOAN_FROM, off0 = (sh[w] && sh[w][sj]) || diff(workDay(due), due), off = van && !ignoreStored ? Math.max(off0, diff(prevLesson(sj, ''), due)) : off0;   // chieu hoc gan nhat truoc han: nop T2 -> lam chieu T7 (CN nghi); hom truoc la ngay nghi dot xuat -> lui them
+      const sh = tkbVer(due).shift; const van = (sj==='Văn' && due >= SOAN_FROM) || (sj==='Tiếng Anh' && prevLesson(sj, '') >= ANH_FROM), off0 = (sh[w] && sh[w][sj]) || diff(workDay(due), due), off = van && !ignoreStored ? Math.max(off0, diff(prevLesson(sj, ''), due)) : off0;   // chieu hoc gan nhat truoc han: nop T2 -> lam chieu T7 (CN nghi); hom truoc la ngay nghi dot xuat -> lui them
       if (k > off) return;
       if (ignoreStored && k !== off) return;   // bang TKB chi hien ngay lam chinh   // tu ngay lam som den chieu hom truoc han nop
       const pl = prevLesson(sj, tp); if (pl > day) return;
@@ -856,7 +856,8 @@ function defaultSBT0(day, ignoreStored){
       }
       const bks = booksOf(sj);
       (bks.length ? bks : ['SBT']).forEach(book => {
-        if (van && book==='SGK') return;   // ba 28/12: thay bang bai soan
+        if (van && book==='SGK' && (sj==='Văn' || anhSoan((lastProgress(sj, pl).pr || {}).lesson))) return;   // ba 28/12: thay bang bai soan
+        if (sj==='Tiếng Anh' && book==='SBT' && due >= ANH_FROM && pl < ANH_FROM) return;   // SBT Anh giao tu buoi hoc 29/12
         const src = book==='SGK' ? 'G' : 'S';
         const part = tp || partForLesson(sj, due), lp = lastProgress(sj, pl, part).pr;
         // Da co bai cung mon + cung sach + cung han: chi bo bai tu dong khi bai do cung la bai hoc nay (hoac khong ghi bai). Bai cua bai khac (vd ba doi han no cu) khong che mat bai moi (ba 25/10)
@@ -870,7 +871,7 @@ function defaultSBT0(day, ignoreStored){
           if (L0 && !(L0.ex||[]).length && S.tasks.some(t => t.subject===sj && t.source===src && String(t.lessonNo)===String(lp.lesson) && t.due && t.due < due && t.status!=='dropped' && samePages(t) && String(t.assigned||'') >= lp.date)) return; }   // co hoc them sau lan giao truoc -> giao tiep
         const plan = sbtPlan(sj, pl, book, part); if (plan === false) return;   // da lam / da on het
         const fallback = part && !lp ? `${partName(part)} – bài gần nhất đã học trên lớp (xem vở ghi): ôn bài, làm bài tập ${book} của bài đó` : 'Phần bài học ' + fmt(pl);
-        out.push({id:'v:'+sj+':'+due+':'+book, virtual:true, book, part, lessonNo: (lp||{}).lesson, subject:sj, source:src, content:(plan || fallback) + (k>1 && sh[w] && sh[w][sj]?' (làm sớm)':'') + (k<=0?' (chưa làm từ buổi trước)':''), due, assigned:pl, ...(van ? {planDay: pl, min: Math.min(30, 15 * (String(plan||'').match(/BT\d+|Viết \d+|Nói \d+/g) || [1]).length)} : {}), prio:'P2', status:'todo', note:''});
+        out.push({id:'v:'+sj+':'+due+':'+book, virtual:true, book, part, lessonNo: (lp||{}).lesson, subject:sj, source:src, content:(plan || fallback) + (k>1 && sh[w] && sh[w][sj]?' (làm sớm)':'') + (k<=0?' (chưa làm từ buổi trước)':''), due, assigned:pl, ...(van ? {planDay: pl, min: sj==='Tiếng Anh' ? Math.max(10, 5 * (String(plan||'').match(/\b[A-G]\d/g) || [1]).length) : Math.min(30, 15 * (String(plan||'').match(/BT\d+|Viết \d+|Nói \d+/g) || [1]).length)} : {}), prio:'P2', status:'todo', note:''});
       });
     });
   }
@@ -977,6 +978,7 @@ async function ensureSkipped(){
 // LS&DL: 2 phan Lich su (LS..) va Dia li (DL..) hoc song song, no bai cu tinh rieng tung phan
 // Toan (ba 22/10): tiet Toan thu Sau luon la Hinh hoc (HH); cac tiet khac la So hoc (SH). Bai thuoc phan nao: theo chuong trong muc luc.
 var TOAN_PART_FROM = '2026-10-22';
+var ANH_FROM = '2026-12-29';
 var NOPART_FROM = '2026-11-09';   // ba 9/11: tu ngay nay Toan, LS&DL khong phan biet ngay nao hoc phan nao – han = tiet ke tiep cua mon   // tu ngay nay giao bai / hoc thuoc / on tap Toan tach rieng Hinh hoc – So hoc
 var _pc = {s: null, m: {}};
 function partOf(sj, no){
@@ -2970,23 +2972,42 @@ function spSnap(t){ const o = {}; ['subject','content','lessonNo','book','source
 //   keys[..].find[i] = cau hoi ung voi knowledge[i] (khong co -> tu lay phan truoc dau ':'); keys[..].think = [{q, page}]. De cuong cuoi ki (ck1Memo) khong ap dung. App ba van thay du kien thuc.
 const isFindSj = sj => sj === 'Văn';
 // Ba 28/12: muc luc con cua bai Van ('Bài 5 / VB1 / Đọc', 'Bài 5 / VB3 / Viết'…) = lessons[].parts [{no, t, pages, old: [ma cu 5.1, 5.VB1.Đọc]}] trong van-sgk. Con chon 'Bài 5 / VB3 / Đọc' -> luu lesson '5', part 'Bài 5 / VB3 / Đọc – …', trang (neu con bo trong) lay theo muc luc.
-const vanParts = () => { const c = catOf('Văn', 'SGK'); return c ? c.lessons.flatMap(L => (L.parts || []).map(p => ({...p, L: String(L.no)}))) : []; };
-const vanPartAt = (no, pages) => { const m = Math.max(0, ...(String(pages || '').match(/\d+/g) || []).map(Number)); return m ? vanParts().filter(p => p.L === String(no)).find(p => +String(p.pages).match(/\d+$/)[0] >= m) : null; };
-const vanPartOf = (no, p) => vanParts().filter(x => x.L === String(no) && String(p.part || '').includes(x.no + ' – ')).pop() || vanPartAt(no, p.pages);   // uu tien muc con da chon, khong co moi doan theo trang
+const vanParts = (sj = 'Văn') => { const c = catOf(sj, 'SGK'); return c ? c.lessons.flatMap(L => (L.parts || []).map(p => ({...p, L: String(L.no)}))) : []; };
+const vanPartAt = (no, pages, sj) => { const m = Math.max(0, ...(String(pages || '').match(/\d+/g) || []).map(Number)); return m ? vanParts(sj).filter(p => p.L === String(no)).find(p => +String(p.pages).match(/\d+$/)[0] >= m) : null; };
+const vanPartOf = (no, p, sj) => vanParts(sj).filter(x => x.L === String(no) && String(p.part || '').includes(x.no + ' – ')).pop() || vanPartAt(no, p.pages, sj);   // uu tien muc con da chon, khong co moi doan theo trang
 function vanSub(ev){
-  const P = vanParts(), xs = String(ev.lesson || '').split(/\s*,\s*/).filter(Boolean), at = x => P.find(p => p.no === x || (p.old || []).includes(x)), hit = xs.map(at).filter(Boolean); if (!hit.length) return ev;
+  const P = vanParts(ev.subject), xs = String(ev.lesson || '').split(/\s*,\s*/).filter(Boolean), at = x => P.find(p => p.no === x || (p.old || []).includes(x)), hit = xs.map(at).filter(Boolean); if (!hit.length) return ev;
   return {...ev, lesson: [...new Set(xs.map(x => (at(x) || {L: x}).L))].join(', '), pages: ev.pages || [...new Set(hit.map(p => p.pages))].join(', '), part: [hit.map(p => p.no + ' – ' + p.t).join('; '), ev.part].filter(Boolean).join(' · ')};
 }
 /* Ba 28/12: SOAN BAI Van – chieu truoc ngay co tiet Van, giao bai soan cho phan SAP hoc; tong so tiet cua bai soan = so tiet Van ngay do.
    keys['soan-…'].soan = {ord, lesson, from, tiet}: from = trang bat dau (con nhap da hoc toi trang do -> coi nhu lop da hoc phan nay). Khong thanh bai no: qua buoi hoc thi tu an. */
 var SOAN_FROM = '2026-12-29';
-function soanWork(day){
+// Ba 28/12: TIENG ANH – lam phan SGK cho tiet SAP hoc ngay trong sach roi go vao Tu cham (keys 'soan-anh-…', soan.sj + soan.part; tools/tieng-anh/soan_anh.py).
+//   Phan nao lop da hoc = thu tu muc con (parts) cua bai con nhap. Tiet 29/12 (A Closer Look 1) con da lam 28/12 -> bat dau tu tiet 4/1.
+var SOAN_ANH_FROM = '2026-12-30';
+const soanKeys = sj => Object.entries(S.keys || {}).filter(([, k]) => k && k.soan && (k.soan.sj || 'Văn') === sj).sort((a, b) => a[1].soan.ord - b[1].soan.ord);
+const anhSoan = lesson => soanKeys('Tiếng Anh').some(([, k]) => String(k.soan.lesson) === String(lesson));
+function soanAnh(day){
+  const sj = 'Tiếng Anh', due = nextLesson(sj, day); if (!due || due < SOAN_ANH_FROM || workDay(due) !== day || examHoldDay(day)[sj] || NO_NEW.has(lessonModeOf(sj, due))) return [];
+  const cat = catOf(sj, 'SGK'), P = vanParts(sj), ix = no => cat ? cat.lessons.findIndex(L => String(L.no) === String(no)) : -1;
+  const prs = S.progress.filter(p => p.subject === sj && p.date <= day && p.lesson).sort((a, b) => String(b.date).localeCompare(String(a.date)) || (b._ord || 0) - (a._ord || 0)), last = prs[0]; if (!last || ix(last.lesson) < 0) return [];
+  const at = Math.max(-1, ...prs.filter(p => String(p.lesson) === String(last.lesson)).map(p => { const x = vanPartOf(p.lesson, p, sj); return x ? P.findIndex(q => q.no === x.no) : -1; }));
+  let left = tkbOf(due)[dow(due)].filter(p => p.s === sj).length; const out = [];
+  soanKeys(sj).forEach(([id, k]) => { const s = k.soan, mine = S.tasks.filter(t => t.keyId === id);
+    if (mine.some(t => t.due === due && t.status !== 'dropped')){ left -= s.tiet || 1; return; }
+    if (left <= 0 || ix(s.lesson) < ix(last.lesson) || (String(s.lesson) === String(last.lesson) && P.findIndex(q => q.no === s.part) <= at)) return;   // lop da hoc phan nay
+    left -= s.tiet || 1; if (mine.length) return;   // da giao ma lop chua hoc toi -> khong giao them
+    out.push({id: 'v:' + sj + ':' + due + ':' + id, virtual: true, subject: sj, source: 'K', book: 'SGK', content: s.content, due, assigned: day, planDay: day, expire: true, prio: 'P2', status: 'todo', lessonNo: '', keyId: id, noQuiz: true, min: s.min, note: ''}); });
+  return out;
+}
+function soanWork(day){ return [...soanVan(day), ...soanAnh(day)]; }
+function soanVan(day){
   const due = nextLesson('Văn', day); if (!due || due < SOAN_FROM || workDay(due) !== day || examHoldDay(day)['Văn'] || NO_NEW.has(lessonModeOf('Văn', due))) return [];
   const n = tkbOf(due)[dow(due)].filter(p => p.s === 'Văn').length; if (!n) return [];
   const no = x => parseInt(x, 10) || 0, last = S.progress.filter(p => p.subject === 'Văn' && p.date <= day && p.lesson && no(p.lesson)).sort((a, b) => String(b.date).localeCompare(String(a.date)))[0]; if (!last) return [];
   const pg = Math.max(0, ...S.progress.filter(p => p.subject === 'Văn' && p.date <= day && String(p.lesson) === String(last.lesson)).flatMap(p => (String(p.pages || '').match(/\d+/g) || []).map(Number)));
   let left = n; const out = [];
-  Object.entries(S.keys || {}).filter(([, k]) => k && k.soan).sort((a, b) => a[1].soan.ord - b[1].soan.ord).forEach(([id, k]) => { const s = k.soan;
+  soanKeys('Văn').forEach(([id, k]) => { const s = k.soan;
     if (S.tasks.some(t => t.keyId === id && t.due === due && t.status !== 'dropped')){ left -= s.tiet || 1; return; }   // da giao cho dung buoi nay
     if (left <= 0 || no(s.lesson) < no(last.lesson) || (String(s.lesson) === String(last.lesson) && s.from <= pg)) return;   // lop da hoc phan nay
     left -= s.tiet || 1; if (S.tasks.some(t => t.keyId === id)) return;   // da giao / da soan (lop chua hoc toi) -> tinh vao so tiet, khong giao lai
@@ -3054,7 +3075,7 @@ function kidLessons(){
     // bai gan nhat cua tung phan (LS & DL; Toan chi 1 phan) -> app con dua len nhom 'Gan day'
     const last = [], seenK = new Set(), nos = new Set(list.map(x => x.no));
     S.progress.filter(p => p.subject === sj && p.lesson && p.date <= TODAY).sort((a, b) => String(b.date).localeCompare(String(a.date)))
-      .forEach(p => String(p.lesson).split(/\s*,\s*/).reverse().forEach(no => { if (sj === 'Văn') no = (vanPartOf(no, p) || {no}).no; const kk = /^(LS|DL)\d/.test(no) ? no.slice(0, 2) : '*'; if (!seenK.has(kk) && nos.has(no)){ seenK.add(kk); last.push(no); } }));
+      .forEach(p => String(p.lesson).split(/\s*,\s*/).reverse().forEach(no => { if (vanParts(sj).length) no = (vanPartOf(no, p, sj) || {no}).no; const kk = /^(LS|DL)\d/.test(no) ? no.slice(0, 2) : '*'; if (!seenK.has(kk) && nos.has(no)){ seenK.add(kk); last.push(no); } }));
     o[sj] = {last: last.slice(0, 2), list};
   });
   return o;
@@ -3151,7 +3172,7 @@ async function applyKid(ev){
   }
   if (ev.type === 'progress'){
     const sj = ev.subject; if (!sj) return;
-    if (sj === 'Văn') ev = vanSub(ev);   // '5.3' -> bai 5, trang + phan theo muc luc con
+    if (vanParts(sj).length) ev = vanSub(ev);   // '5.3' -> bai 5, trang + phan theo muc luc con
     // Tinh huong tiet hoc (ba 29/10): 'off' = duoc nghi tiet -> ghi tiet bi huy (giong nut 'Khong hoc hom nay'); on thi / kiem tra / chua bai -> khong co bai moi
     const cx = cancelledOn(day);
     if (ev.mode === 'off'){ if (!cx.includes(sj)) await metaMerge({cancelled: {[day]: cx.concat([sj])}}); return; }
@@ -3199,11 +3220,11 @@ function ktLineHTML(t){
   const cell = v => { if (!v) return '<span class="muted">–</span>'; const R = KT_R[v.r] || ['?', '']; return `<b style="color:${R[1]}">${R[0]}</b>${v.r === 'self' ? ' ' + esc(KT_SELF[v.v] || v.v || '') : v.v ? ' ' + esc(v.v) : ''}`; };
   const note = k => { const a = st[k]; const errs = [a.r1, a.r2].filter(v => v && v.r === 'wrong').map(v => v.err).filter(Boolean); const right = (a.r2 && a.r2.right) || a.r1.right || '';
     return (errs.length ? [...new Set(errs)].map(esc).join('; ') : '') + (right && a.fin.r !== 'ok' ? `<div class="muted">Đáp án: <b>${esc(right)}</b></div>` : ''); };
-  const need = ks.filter(k => st[k].fin.r !== 'ok'), open = KID.open['kt' + r1.id] !== undefined ? KID.open['kt' + r1.id] : need.length > 0;
+  const need = ks.filter(k => st[k].fin.r !== 'ok' || (r1.subject === 'Tiếng Anh' && st[k].r1.r === 'wrong')), open = KID.open['kt' + r1.id] !== undefined ? KID.open['kt' + r1.id] : need.length > 0;
   return `<div class="small qline"><details ${open ? 'open' : ''} data-kidq="kt${esc(r1.id)}"><summary style="cursor:pointer">✔ Con tự kiểm tra kết quả (${hhmm(r1.at)}${r2 ? ', lần 2 ' + hhmm(r2.at) : ''}): <b style="color:var(--ok)">${nOk}/${fin.length} đúng</b>${nW ? ` · <b style="color:var(--p1)">${nW} sai</b>` : ''}${nWait ? ` · <b style="color:var(--p2)">${nWait} chờ ba</b>` : ''}${n12 ? ` · ${n12} ý tự sửa đúng ở lần 2` : ''}${!r2 && (r1.res && Object.values(r1.res).some(v => v.r === 'wrong')) ? ' · <span class="muted">con chưa làm lần 2</span>' : ''}</summary>
     ${need.length ? `<div class="tablewrap"><table><thead><tr><th>Ý</th><th>Lần 1</th><th>Lần 2</th><th>Lỗi / đáp án (chỉ ba thấy)</th></tr></thead><tbody>${need.map(k => `<tr><td><b>${esc(k)}</b></td><td>${cell(st[k].r1)}</td><td>${cell(st[k].r2)}</td><td>${note(k)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="small">Đúng hết, không cần hỗ trợ. 🎉</p>'}
     ${nOk && need.length ? `<p class="small muted" style="margin:4px 0">Đúng: ${ks.filter(k => st[k].fin.r === 'ok').map(esc).join(', ')}</p>` : ''}
-    <div class="row small" style="gap:8px;margin:6px 0">${rev ? `<span class="chip" style="background:var(--ok-soft);color:var(--ok)">👀 Đã cho con xem đáp án ${G.at ? hhmm(G.at) : ''}</span><button class="btn ghost xs" data-act="kidReveal" data-ev="${esc(r1.id)}" data-v="0">Ẩn lại</button>` : `<button class="btn ghost xs" data-act="kidReveal" data-ev="${esc(r1.id)}" data-v="1">👀 Cho con xem đáp án</button><span class="muted">app con chỉ hiện đáp án khi ba bấm</span>`}</div>
+    <div class="row small" style="gap:8px;margin:6px 0">${rev ? `<span class="chip" style="background:var(--ok-soft);color:var(--ok)">👀 Đã cho con xem đáp án ${G.at ? hhmm(G.at) : ''}</span><button class="btn ghost xs" data-act="kidReveal" data-ev="${esc(r1.id)}" data-v="0">Ẩn lại</button>` : `<button class="btn ghost xs" data-act="kidReveal" data-ev="${esc(r1.id)}" data-v="1">👀 Cho con xem đáp án</button><span class="muted">${r1.subject === 'Tiếng Anh' ? 'con đã xem vì sao đúng / sai; đáp án ý sai hiện sau lần 2' : 'app con chỉ hiện đáp án khi ba bấm'}</span>`}</div>
   </details></div>`;
 }
 function kidRevealSet(evId, on){
@@ -3325,7 +3346,7 @@ function todayTasksHTML(day){
         const todo = String(t.snap.note || '').split('||')[0].trim();
         return `<div class="trow" style="padding:6px 0 8px 12px;border-left:3px solid ${st[2]};margin:6px 0">
           <div><span class="chip" style="background:${st[1]};color:${st[2]}">${st[0]}${t.kidAt && t.status !== 'todo' ? ' · ' + hhmm(t.kidAt) : ''}</span> <span class="small muted">[${esc(t.src)}]</span> ${esc(t.text)}${t.tag ? ` <b class="small" style="color:var(--p1)">${esc(t.tag)}</b>` : ''}
-            ${t.snap.noQuiz ? ' <span class="chip P3">học thuộc / làm vở</span>' : t.snap.keyId && t.snap.keyId.includes('decuong') ? ' <span class="chip P2">làm trên app</span>' : ''}</div>
+            ${/^soan-anh/.test(t.snap.keyId || '') ? ' <span class="chip P2">làm SGK → tự chấm trên app</span>' : t.snap.noQuiz ? ' <span class="chip P3">học thuộc / làm vở</span>' : t.snap.keyId && t.snap.keyId.includes('decuong') ? ' <span class="chip P2">làm trên app</span>' : ''}</div>
           ${/^Việc cần làm:/.test(todo) ? `<div class="small muted" style="margin-top:2px">📌 ${esc(todo.replace(/^Việc cần làm:\s*/, ''))}</div>` : ''}
           ${q ? `<div class="small" style="margin-top:2px">📤 Đã nộp bài trên app ${hhmm(q.at)}: <b>${q.got}/${q.max}</b> ý trắc nghiệm đúng${q.attempt > 1 ? ` (lần ${q.attempt})` : ''}${(q.texts || []).length ? ` · ${q.texts.length} câu tự luận chờ chấm ở khung 📱 phía trên` : ''}</div>` : ''}
         </div>`; }).join('')}</div>`).join('') : '<p class="muted">Chiều nay chưa có nhiệm vụ nào.</p>'}
