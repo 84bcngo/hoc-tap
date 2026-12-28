@@ -1541,7 +1541,7 @@ function viewAward(evs){
 function viewLog(evs){
   const T = today(), days = [...new Set(evs.map(e => e.day))].sort().reverse().slice(0, 7);
   const line = e => e.type === 'mark' ? `${e.mark ? MARKS[e.mark].s + ' ' + MARKS[e.mark].n : '↺ Bỏ đánh dấu'} – <b>${esc(e.subject || '')}</b> ${esc(e.text || '')}`
-    : e.type === 'progress' ? (e.mode && e.mode !== 'new' ? `${MODE_N[e.mode] || e.mode} – <b>${esc(e.subject)}</b>${e.part ? ' · ' + esc(e.part) : ''}` : `📘 Bài đã học – <b>${esc(e.subject)}</b> bài ${esc(e.lesson)}${e.pages ? ' tr.' + esc(e.pages) : ''}`)
+    : e.type === 'progress' ? (e.mode && e.mode !== 'new' ? `${MODE_N[e.mode] || e.mode} – <b>${esc(e.subject)}</b>${e.part ? ' · ' + esc(e.part) : ''}` : `📘 Bài đã học – <b>${esc(e.subject)}</b> bài ${esc(String(e.lesson || '').replace(/^Bài /, ''))}${e.pages ? ' tr.' + esc(e.pages) : ''}`)
     : e.type === 'newtask' ? `📝 Bài mới – <b>${esc(e.subject)}</b> ${esc(e.content)}`
     : e.type === 'read' ? `📖 Đọc xong kiến thức – ${esc(e.text || '')}`
     : e.type === 'check' ? `✔ Kiểm tra kết quả <b>${esc(e.subject)}</b> ${esc(e.book || '')} – ${esc(e.title || '')}: ${e.got}/${e.max} ý đúng (lần ${e.attempt})`

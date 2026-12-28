@@ -2969,12 +2969,12 @@ function spSnap(t){ const o = {}; ['subject','content','lessonNo','book','source
 // Ba 28/12: mon Van KHONG hien san kien thuc cho con – chi hien cau hoi + so trang de con mo sach tim, ghi vao vo; them 1 cau 'nghi sau' (van dung).
 //   keys[..].find[i] = cau hoi ung voi knowledge[i] (khong co -> tu lay phan truoc dau ':'); keys[..].think = [{q, page}]. De cuong cuoi ki (ck1Memo) khong ap dung. App ba van thay du kien thuc.
 const isFindSj = sj => sj === 'Văn';
-// Ba 28/12: muc luc con cua bai Van (5.VB1.Đọc, 5.VB1.Viết, 5.VB1.TV … 5.Bài văn, 5.Nói, 5.Ôn) = lessons[].parts [{no, t, pages, old: ma cu 5.1–5.6}] trong van-sgk. Con chon '5.VB3.Đọc' -> luu lesson '5', part '5.VB3.Đọc – …', trang (neu con bo trong) lay theo muc luc.
+// Ba 28/12: muc luc con cua bai Van ('Bài 5 / VB1 / Đọc', 'Bài 5 / Bài văn'…) = lessons[].parts [{no, t, pages, old: [ma cu 5.1, 5.VB1.Đọc]}] trong van-sgk. Con chon 'Bài 5 / VB3 / Đọc' -> luu lesson '5', part 'Bài 5 / VB3 / Đọc – …', trang (neu con bo trong) lay theo muc luc.
 const vanParts = () => { const c = catOf('Văn', 'SGK'); return c ? c.lessons.flatMap(L => (L.parts || []).map(p => ({...p, L: String(L.no)}))) : []; };
 const vanPartAt = (no, pages) => { const m = Math.max(0, ...(String(pages || '').match(/\d+/g) || []).map(Number)); return m ? vanParts().filter(p => p.L === String(no)).find(p => +String(p.pages).match(/\d+$/)[0] >= m) : null; };
 const vanPartOf = (no, p) => vanParts().filter(x => x.L === String(no) && String(p.part || '').includes(x.no + ' – ')).pop() || vanPartAt(no, p.pages);   // uu tien muc con da chon, khong co moi doan theo trang
 function vanSub(ev){
-  const P = vanParts(), xs = String(ev.lesson || '').split(/\s*,\s*/).filter(Boolean), at = x => P.find(p => p.no === x || p.old === x), hit = xs.map(at).filter(Boolean); if (!hit.length) return ev;
+  const P = vanParts(), xs = String(ev.lesson || '').split(/\s*,\s*/).filter(Boolean), at = x => P.find(p => p.no === x || (p.old || []).includes(x)), hit = xs.map(at).filter(Boolean); if (!hit.length) return ev;
   return {...ev, lesson: [...new Set(xs.map(x => (at(x) || {L: x}).L))].join(', '), pages: ev.pages || [...new Set(hit.map(p => p.pages))].join(', '), part: [hit.map(p => p.no + ' – ' + p.t).join('; '), ev.part].filter(Boolean).join(' · ')};
 }
 /* Ba 28/12: SOAN BAI Van – chieu truoc ngay co tiet Van, giao bai soan cho phan SAP hoc; tong so tiet cua bai soan = so tiet Van ngay do.
@@ -3286,7 +3286,7 @@ function kidPanelHTML(day){
   const MK = {ok: '✓ xong đủ', unsure: '◯ xong, chưa chắc', no: '✗ chưa làm được'};
   const line = e => e.type === 'mark' ? `${e.mark ? MK[e.mark] : '↺ bỏ đánh dấu'} – <b>${esc(e.subject || '')}</b> ${esc(clip(e.text || '', 70))}`
     : e.type === 'progress' && e.mode && e.mode !== 'new' ? `${({review: '📝 Ôn tập / ôn thi (không học bài mới)', test: '✅ Làm bài kiểm tra', fix: '🛠️ Chữa bài / sửa đề', off: '🚫 Được nghỉ tiết (đã ghi tiết bị huỷ)'})[e.mode] || e.mode} – <b>${esc(e.subject)}</b>${e.part ? ' · ' + esc(e.part) : ''}`
-    : e.type === 'progress' ? `📘 Nhập bài đã học – <b>${esc(e.subject)}</b> bài ${esc(e.lesson)}${e.pages ? ' tr.' + esc(e.pages) : ''}${e.part ? ' (' + esc(e.part) + ')' : ''}${e.note ? ' · ' + esc(e.note) : ''}`
+    : e.type === 'progress' ? `📘 Nhập bài đã học – <b>${esc(e.subject)}</b> bài ${esc(String(e.lesson || '').replace(/^Bài /, ''))}${e.pages ? ' tr.' + esc(e.pages) : ''}${e.part ? ' (' + esc(e.part) + ')' : ''}${e.note ? ' · ' + esc(e.note) : ''}`
     : e.type === 'newtask' ? `📝 Báo bài mới – <b>${esc(e.subject)}</b> ${esc(e.content)}${e.due ? ' · hạn ' + fmt(e.due) : ''}`
     : e.type === 'read' ? `📖 Đã đọc kiến thức – ${esc(e.text || '')}`
     : e.type === 'check' ? `✔ Tự kiểm tra kết quả <b>${esc(e.subject)}</b> ${esc(e.book || '')} – ${esc(e.title || '')} (lần ${e.attempt}): <b>${e.got}/${e.max}</b> ý đúng${Object.values(e.res || {}).some(v => v.r === 'wrong') ? ' · ' + Object.entries(e.res).filter(([k, v]) => v.r === 'wrong').map(([k]) => k).join(', ') + ' sai' : ''}`
@@ -3377,7 +3377,7 @@ function kidModesHTML(day){
   const NM = {review: 'ôn tập / ôn thi', test: 'làm kiểm tra', fix: 'chữa bài', off: 'được nghỉ tiết', new: 'học bài mới'}, last = {};
   KID.events.filter(e => e.type === 'progress' && (e.day || '') === day).forEach(e => { last[e.subject] = e; });
   const xs = Object.values(last); if (!xs.length) return '<br><span class="muted">Con chưa nhập bài trên app hôm nay.</span>';
-  return '<br>📱 Con nhập: ' + xs.map(e => `<b>${esc(e.subject)}</b> ${e.mode && e.mode !== 'new' ? esc(NM[e.mode] || e.mode) : 'bài ' + esc(e.lesson) + (e.pages ? ' tr.' + esc(e.pages) : '')} <span class="muted">(${hhmm(e.at)})</span>`).join(' · ');
+  return '<br>📱 Con nhập: ' + xs.map(e => `<b>${esc(e.subject)}</b> ${e.mode && e.mode !== 'new' ? esc(NM[e.mode] || e.mode) : 'bài ' + esc(String(e.lesson || '').replace(/^Bài /, '')) + (e.pages ? ' tr.' + esc(e.pages) : '')} <span class="muted">(${hhmm(e.at)})</span>`).join(' · ');
 }
 
 /* ============ KENH CHAT BA – CON (ba 30/10) ============
