@@ -1078,9 +1078,9 @@ const VMAX = 4, VLV = {dat: ['✓ Đạt', 'kc-ok'], gan: ['◐ Gần đạt', '
 const vietOf = t => { const s = t && t.snap; if (!s) return null; if (s.keyId) return S.viet[s.keyId] || null;
   return s.subject === 'Văn' && s.source === 'S' && s.due >= '2026-12-30' ? S.viet['sbt-van'] || null : null; };   // ba 28/12: SBT Van lam vao vo, chup anh nop (khong chon trac nghiem)
 // Loai bai: soan = tra loi cau hoi SGK truoc buoi hoc; sbt = SBT sau buoi hoc; buoc = 1 buoi cua bai viet lam nhieu buoi. Deu gui 1 lan (khong co ban sua rieng).
-const VK = {soan: ['bài soạn', '📖 Soạn bài trước khi học', '📖 Xem yêu cầu & gửi bài soạn', 'Đọc sách rồi làm vào tập soạn', 'làm vào tập soạn rồi chụp ảnh gửi'],
-  sbt: ['bài SBT', '📒 Làm SBT vào vở', '📒 Xem cách làm & gửi bài SBT', 'Cách làm', 'làm vào vở rồi chụp ảnh gửi'],
-  buoc: ['bài buổi này', '✍️ Bài viết làm nhiều buổi', '✍️ Xem việc buổi này & gửi bài', 'Việc của buổi này', 'mỗi buổi một bước nhỏ']};
+const VK = {soan: ['bài soạn', '📖 Soạn bài trước khi học', '📖 Xem câu hỏi & gửi bài soạn', 'Nhiệm vụ', 'làm vào tập soạn rồi chụp ảnh gửi'],
+  sbt: ['bài SBT', '📒 Làm SBT vào vở', '📒 Xem nhiệm vụ & gửi bài SBT', 'Nhiệm vụ', 'làm vào vở rồi chụp ảnh gửi'],
+  buoc: ['bài buổi này', '✍️ Bài viết làm nhiều buổi', '✍️ Xem nhiệm vụ & gửi bài', 'Nhiệm vụ buổi này', 'mỗi buổi một bước nhỏ']};
 const vkOf = id => /^soan-/.test(id) ? VK.soan : /^sbt-/.test(id) ? VK.sbt : /-b\d+$/.test(id) ? VK.buoc : null;
 const vtKey = t => 'goc-viet-' + taskIds(t)[0];
 function vtText(t, v){ const d = ls.get(vtKey(t), null); if (d !== null) return d; const e = v.prev && allEvents().filter(x => x.type === 'viet' && x.vietId === v.prev && x.body).pop(); return e ? e.body : ''; }   // buoi sau: san bai da gui buoi truoc
@@ -1091,7 +1091,7 @@ function vietBtnHTML(t, day){
   const v = vietOf(t); if (!v) return '';
   const rs = vietRuns(t, v), last = rs[rs.length - 1], g = vietG(last);
   const st = !last ? (isSoan(v) ? VK[v.type][4] : 'viết vào tập xong thì chụp ảnh gửi') : g ? (!g.retake && isSoan(v) ? 'đã có nhận xét' : g.retake ? 'ảnh chưa rõ – con chụp lại nhé' : last.round >= 2 ? 'đã có nhận xét bản sửa' : 'đã có nhận xét – xem rồi sửa 1 lần') : `đã gửi lúc ${hm(last.at)} · chờ nhận xét`;
-  return `<div class="ktbtn"><button class="btn ${!last || (g && (g.retake || (!isSoan(v) && last.round < 2))) ? 'hi' : 'line'}" data-act="vOpen" data-id="${esc(t.id)}" data-day="${day}">${!last ? (isSoan(v) ? VK[v.type][2] : '✍️ Xem đề & gửi bài viết') : g ? '💡 Xem nhận xét' : '✍️ Xem bài đã gửi'}</button><span class="small muted">${st}</span></div>`;
+  return `<div class="ktbtn"><button class="btn ${!last || (g && (g.retake || (!isSoan(v) && last.round < 2))) ? 'hi' : 'line'}" data-act="vOpen" data-id="${esc(t.id)}" data-day="${day}">${!last ? (isSoan(v) ? VK[v.type][2] : '✍️ Xem nhiệm vụ & gửi bài viết') : g ? '💡 Xem nhận xét' : '✍️ Xem bài đã gửi'}</button><span class="small muted">${st}</span></div>`;
 }
 function vietTask(){ const o = S.vOpen; if (!o) return null; return findTask(planTasks(S.plans[o.day]), o.id); }
 function vietGradeHTML(v, e){
@@ -1105,9 +1105,12 @@ function vietGradeHTML(v, e){
     ${g.ask ? `<div class="yours"><b>🤔 Con nghĩ thêm:</b> ${esc(g.ask)}</div>` : ''}
     ${g.comment ? `<div class="yours"><b>💬 Ba nhắn:</b> ${esc(g.comment)}</div>` : ''}</div>`;
 }
+// ba 28/12: 'Bước 0: … Bước 1: …' to dam; qs = cau hoi in trong SGK hien san (h = khung trinh bay cua tung cau, bot dan ve sau)
+const stepsH = s => `<p style="font-size:17px;line-height:1.6;white-space:pre-wrap;margin:8px 0 0">${esc(s).replace(/^(Bước \d+:)/gm, '<b>$1</b>')}</p>`;
+const qsH = v => (v.qs || []).length ? `<div class="kguide" style="margin-top:12px"><b>❓ ${v.qs.length} câu hỏi trong sách</b>${v.qs.map((q, i) => `<div style="margin-top:10px;font-size:17px"><b>Câu ${i + 1}.</b> ${esc(q.q)}${q.h ? `<div class="small muted" style="margin-top:2px">✏️ Trình bày: ${esc(q.h)}</div>` : ''}</div>`).join('')}${v.qsNote ? `<div class="small muted" style="margin-top:10px">${esc(v.qsNote)}</div>` : ''}</div>` : '';
 function viewViet(){
   const t = vietTask(), v = vietOf(t);
-  if (!v) return `<div class="panel" style="margin-top:20px"><p>Không tìm thấy đề bài viết.</p><button class="btn" data-tab="home">Về Hôm nay</button></div>`;
+  if (!v) return `<div class="panel" style="margin-top:20px"><p>Không tìm thấy nhiệm vụ này.</p><button class="btn" data-tab="home">Về Hôm nay</button></div>`;
   const rs = vietRuns(t, v), last = rs[rs.length - 1], g = vietG(last), pics = S.vPics;
   const canSend = !last || !!(g && (g.retake || (!isSoan(v) && last.round < 2))), round = !last ? 1 : g && g.retake ? last.round : last.round + 1;
   // buoi truoc cua bai viet nhieu buoi: nhac lai nhan xet da duyet de con sua tiep
@@ -1121,8 +1124,8 @@ function viewViet(){
   function head(){ return `<div class="panel quizhead" style="margin-top:20px;${sjStyle(v.subject)}"><button class="btn line" data-tab="home" style="float:right">← Về Hôm nay</button>
       <div class="small" style="font-weight:700">${ic(v.subject)} ${esc(v.subject)} · ${VK.buoc[1]}</div><h2>${esc(v.title)}</h2><p class="small" style="margin:6px 0 0">${esc([v.length, v.min ? '~' + v.min + ' phút' : '', v.pages].filter(Boolean).join(' · '))}</p></div>
     ${[...rs].reverse().map(e => vietGradeHTML(v, e)).join('')}${prevG}
-    <div class="panel"><h2 style="margin:0">${VK.buoc[3]}</h2><p style="font-size:17px;white-space:pre-wrap;margin:8px 0 0">${esc(v.prompt)}</p>${list('💡 Gợi ý cách làm', v.frame)}${list('✔ Đọc lại trước khi gửi', v.check)}</div>`; }
-  const say = (v.say || []).length && !last ? `<div class="kguide" style="margin-top:12px"><b>🗣️ Bước 1 – Nói trước cho ba nghe (1–2 phút):</b> ${v.say.map(esc).join(' ')}</div>` : '';
+    <div class="panel"><h2 style="margin:0">${VK.buoc[3]}</h2>${stepsH(v.prompt)}${list('📝 Hướng dẫn trình bày', v.frame)}${list('✔ Đọc lại trước khi gửi', v.check)}</div>`; }
+  const say = (v.say || []).length && !last ? `<div class="kguide" style="margin-top:12px"><b>🗣️ Bước 0 – Nói trước cho ba nghe (1–2 phút):</b> ${v.say.map(esc).join(' ')}</div>` : '';
   const send = !canSend ? '' : `<div class="panel"><h2 style="margin:0">📷 ${g && g.retake ? 'Chụp lại bài' : isSoan(v) ? 'Gửi ' + VK[v.type][0] : round >= 2 ? 'Gửi bản sửa' : 'Gửi bài viết'}</h2>
     <p class="small" style="margin:6px 0 10px">${round >= 2 && !(g && g.retake) ? 'Con chỉ viết lại những câu cần sửa vào tập (không chép lại cả bài), rồi chụp ảnh. ' : ''}Chụp thẳng, đủ sáng, mỗi trang 1 ảnh, chỉ chụp trang bài làm (tối đa ${VMAX} ảnh).</p>
     ${pics.length ? `<div class="vpics">${pics.map((p, i) => `<figure><img src="${p.url}" alt="Ảnh trang ${i + 1}"><figcaption>Trang ${i + 1}${S.vBusy ? '' : ` <button class="btn line" style="padding:2px 10px;font-size:12px" data-act="vDel" data-i="${i}">Bỏ ảnh</button>`}</figcaption></figure>`).join('')}</div>` : ''}
@@ -1132,8 +1135,8 @@ function viewViet(){
   return `<div class="panel quizhead" style="margin-top:20px;${sjStyle(v.subject)}"><button class="btn line" data-tab="home" style="float:right">← Về Hôm nay</button>
       <div class="small" style="font-weight:700">${ic(v.subject)} ${esc(v.subject)} · ${isSoan(v) ? VK[v.type][1] : '✍️ Viết vào tập'}</div><h2>${esc(v.title)}</h2><p class="small" style="margin:6px 0 0">${esc([v.length, v.min ? '~' + v.min + ' phút' : '', v.pages].filter(Boolean).join(' · '))}</p></div>
     ${[...rs].reverse().map(e => vietGradeHTML(v, e)).join('')}${prevG}
-    <div class="panel"><h2 style="margin:0">${isSoan(v) ? VK[v.type][3] : 'Đề bài'}</h2>${v.type === 'sbt' ? `<p style="margin:8px 0 0"><b>${esc(t.text)}</b></p>` : ''}<p style="font-size:17px;white-space:pre-wrap;margin:8px 0 0">${esc(v.prompt)}</p>${say}
-      ${list(last ? 'Khung gợi ý' : isSoan(v) ? '💡 Gợi ý cách làm' : '✍️ Bước 2 – Viết theo khung này', v.frame)}${list('✔ Đọc lại trước khi chụp', v.check)}</div>${send}`;
+    <div class="panel"><h2 style="margin:0">${isSoan(v) ? VK[v.type][3] : 'Nhiệm vụ'}</h2>${v.type === 'sbt' ? `<p style="margin:8px 0 0"><b>${esc(t.text)}</b></p>` : ''}${stepsH(v.prompt)}${qsH(v)}${say}
+      ${list('📝 Hướng dẫn trình bày', v.frame)}${list('✔ Đọc lại trước khi chụp', v.check)}</div>${send}`;
 }
 // Thu nho anh: canh dai toi da 1800 px, JPEG giam dan den < 700 KB (GitHub contents API tra noi dung file <= 1 MB)
 async function vietShrink(file){
