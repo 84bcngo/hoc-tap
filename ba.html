@@ -2969,7 +2969,7 @@ function spSnap(t){ const o = {}; ['subject','content','lessonNo','book','source
 // Ba 28/12: mon Van KHONG hien san kien thuc cho con – chi hien cau hoi + so trang de con mo sach tim, ghi vao vo; them 1 cau 'nghi sau' (van dung).
 //   keys[..].find[i] = cau hoi ung voi knowledge[i] (khong co -> tu lay phan truoc dau ':'); keys[..].think = [{q, page}]. De cuong cuoi ki (ck1Memo) khong ap dung. App ba van thay du kien thuc.
 const isFindSj = sj => sj === 'Văn';
-// Ba 28/12: muc luc con cua bai Van ('Bài 5 / VB1 / Đọc', 'Bài 5 / Bài văn'…) = lessons[].parts [{no, t, pages, old: [ma cu 5.1, 5.VB1.Đọc]}] trong van-sgk. Con chon 'Bài 5 / VB3 / Đọc' -> luu lesson '5', part 'Bài 5 / VB3 / Đọc – …', trang (neu con bo trong) lay theo muc luc.
+// Ba 28/12: muc luc con cua bai Van ('Bài 5 / VB1 / Đọc', 'Bài 5 / VB3 / Viết'…) = lessons[].parts [{no, t, pages, old: [ma cu 5.1, 5.VB1.Đọc]}] trong van-sgk. Con chon 'Bài 5 / VB3 / Đọc' -> luu lesson '5', part 'Bài 5 / VB3 / Đọc – …', trang (neu con bo trong) lay theo muc luc.
 const vanParts = () => { const c = catOf('Văn', 'SGK'); return c ? c.lessons.flatMap(L => (L.parts || []).map(p => ({...p, L: String(L.no)}))) : []; };
 const vanPartAt = (no, pages) => { const m = Math.max(0, ...(String(pages || '').match(/\d+/g) || []).map(Number)); return m ? vanParts().filter(p => p.L === String(no)).find(p => +String(p.pages).match(/\d+$/)[0] >= m) : null; };
 const vanPartOf = (no, p) => vanParts().filter(x => x.L === String(no) && String(p.part || '').includes(x.no + ' – ')).pop() || vanPartAt(no, p.pages);   // uu tien muc con da chon, khong co moi doan theo trang
