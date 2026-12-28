@@ -830,15 +830,16 @@ function defaultSBT(day, ignoreStored){ return memo('defaultSBT', [day, !!ignore
 function defaultSBT0(day, ignoreStored){
   const skip = skipAuto();
   const out = [];
-  for (let k=(ignoreStored?1:-3);k<=3;k++){
+  for (let k=(ignoreStored?1:-3);k<=(ignoreStored?3:7);k++){   // > 3 ngay: chi SBT Van (sau buoi hoc, buoi ke tiep xa vi nghi le)
     if (k<=0 && addDays(day,k) < VIRTUAL_DEBT_FROM) continue;
     const due = addDays(day,k), w = dow(due); if (!w) continue;
     const prevLesson = (sj, tp) => { for (let i=1;i<=14;i++){ const x=addDays(due,-i), q=dow(x); if (q && tkbOf(x)[q].some(p=>p.s===sj) && (!tp || dayParts(sj, x).includes(tp))) return x; } return day; };
     [...new Set(tkbOf(due)[w].map(p=>p.s).filter(x=>AUTO_SUBJECTS.includes(x)))].forEach(sj => {
+      if (k > 3 && sj!=='Văn') return;
       if (sj==='LS&ĐL' || (sj==='Toán' && due >= NOPART_FROM)) return;   // LS&DL (va Toan tu 9/11): giao theo bai hoc buoi sang (lsdlWork), khong doan phan
       const tps = sj==='Toán' && due >= TOAN_PART_FROM ? dayParts(sj, due) : [], tp = tps.includes('SH') ? 'SH' : (tps[0] || '');   // T6 co ca HH + SH: phan SH giao o day, HH do hhWork   // han nop truoc 22/10 giu cach cu   // Toan: buoi nop la Hinh hoc hay So hoc
       if (tp==='HH') return;   // Hinh hoc: giao theo bai hoc thu Sau, rai trong tuan (hhWork)
-      const sh = tkbVer(due).shift; const off = (sh[w] && sh[w][sj]) || diff(workDay(due), due);   // chieu hoc gan nhat truoc han: nop T2 -> lam chieu T7 (CN nghi); hom truoc la ngay nghi dot xuat -> lui them
+      const sh = tkbVer(due).shift; const van = sj==='Văn' && due >= SOAN_FROM, off0 = (sh[w] && sh[w][sj]) || diff(workDay(due), due), off = van && !ignoreStored ? Math.max(off0, diff(prevLesson(sj, ''), due)) : off0;   // chieu hoc gan nhat truoc han: nop T2 -> lam chieu T7 (CN nghi); hom truoc la ngay nghi dot xuat -> lui them
       if (k > off) return;
       if (ignoreStored && k !== off) return;   // bang TKB chi hien ngay lam chinh   // tu ngay lam som den chieu hom truoc han nop
       const pl = prevLesson(sj, tp); if (pl > day) return;
@@ -855,6 +856,7 @@ function defaultSBT0(day, ignoreStored){
       }
       const bks = booksOf(sj);
       (bks.length ? bks : ['SBT']).forEach(book => {
+        if (van && book==='SGK') return;   // ba 28/12: thay bang bai soan
         const src = book==='SGK' ? 'G' : 'S';
         const part = tp || partForLesson(sj, due), lp = lastProgress(sj, pl, part).pr;
         // Da co bai cung mon + cung sach + cung han: chi bo bai tu dong khi bai do cung la bai hoc nay (hoac khong ghi bai). Bai cua bai khac (vd ba doi han no cu) khong che mat bai moi (ba 25/10)
@@ -868,12 +870,12 @@ function defaultSBT0(day, ignoreStored){
           if (L0 && !(L0.ex||[]).length && S.tasks.some(t => t.subject===sj && t.source===src && String(t.lessonNo)===String(lp.lesson) && t.due && t.due < due && t.status!=='dropped' && samePages(t) && String(t.assigned||'') >= lp.date)) return; }   // co hoc them sau lan giao truoc -> giao tiep
         const plan = sbtPlan(sj, pl, book, part); if (plan === false) return;   // da lam / da on het
         const fallback = part && !lp ? `${partName(part)} – bài gần nhất đã học trên lớp (xem vở ghi): ôn bài, làm bài tập ${book} của bài đó` : 'Phần bài học ' + fmt(pl);
-        out.push({id:'v:'+sj+':'+due+':'+book, virtual:true, book, part, lessonNo: (lp||{}).lesson, subject:sj, source:src, content:(plan || fallback) + (k>1 && sh[w] && sh[w][sj]?' (làm sớm)':'') + (k<=0?' (chưa làm từ buổi trước)':''), due, assigned:pl, prio:'P2', status:'todo', note:''});
+        out.push({id:'v:'+sj+':'+due+':'+book, virtual:true, book, part, lessonNo: (lp||{}).lesson, subject:sj, source:src, content:(plan || fallback) + (k>1 && sh[w] && sh[w][sj]?' (làm sớm)':'') + (k<=0?' (chưa làm từ buổi trước)':''), due, assigned:pl, ...(van ? {planDay: pl} : {}), prio:'P2', status:'todo', note:''});
       });
     });
   }
   if (ignoreStored) return out;
-  out.push(...lsdlWork(day, skip), ...lsdlWork(day, skip, 'Toán'), ...hhWork(day, skip));
+  out.push(...lsdlWork(day, skip), ...lsdlWork(day, skip, 'Toán'), ...hhWork(day, skip), ...soanWork(day));
   // Bai khong co danh sach cau cu the (vd Van, LS&DL): cung mon + sach + bai chi giu 1 dong – han gan nhat tu ngay mai tro di
   const grp = {};
   out.forEach(t => { const cat = catOf(t.subject, t.book), L = cat && t.lessonNo ? findLesson(cat, t.lessonNo) : null; if (!L || (L.ex||[]).length) return;
@@ -2967,6 +2969,21 @@ function spSnap(t){ const o = {}; ['subject','content','lessonNo','book','source
 // Ba 28/12: mon Van KHONG hien san kien thuc cho con – chi hien cau hoi + so trang de con mo sach tim, ghi vao vo; them 1 cau 'nghi sau' (van dung).
 //   keys[..].find[i] = cau hoi ung voi knowledge[i] (khong co -> tu lay phan truoc dau ':'); keys[..].think = [{q, page}]. De cuong cuoi ki (ck1Memo) khong ap dung. App ba van thay du kien thuc.
 const isFindSj = sj => sj === 'Văn';
+/* Ba 28/12: SOAN BAI Van – chieu truoc ngay co tiet Van, giao bai soan cho phan SAP hoc; tong so tiet cua bai soan = so tiet Van ngay do.
+   keys['soan-…'].soan = {ord, lesson, from, tiet}: from = trang bat dau (con nhap da hoc toi trang do -> coi nhu lop da hoc phan nay). Khong thanh bai no: qua buoi hoc thi tu an. */
+var SOAN_FROM = '2026-12-29';
+function soanWork(day){
+  const due = nextLesson('Văn', day); if (!due || due < SOAN_FROM || workDay(due) !== day || examHoldDay(day)['Văn'] || NO_NEW.has(lessonModeOf('Văn', due))) return [];
+  const n = tkbOf(due)[dow(due)].filter(p => p.s === 'Văn').length; if (!n) return [];
+  const no = x => parseInt(x, 10) || 0, last = S.progress.filter(p => p.subject === 'Văn' && p.date <= day && p.lesson && no(p.lesson)).sort((a, b) => String(b.date).localeCompare(String(a.date)))[0]; if (!last) return [];
+  const pg = Math.max(0, ...S.progress.filter(p => p.subject === 'Văn' && p.date <= day && String(p.lesson) === String(last.lesson)).flatMap(p => (String(p.pages || '').match(/\d+/g) || []).map(Number)));
+  let left = n; const out = [];
+  Object.entries(S.keys || {}).filter(([, k]) => k && k.soan).sort((a, b) => a[1].soan.ord - b[1].soan.ord).forEach(([id, k]) => { const s = k.soan;
+    if (left <= 0 || no(s.lesson) < no(last.lesson) || (String(s.lesson) === String(last.lesson) && s.from <= pg)) return;   // lop da hoc phan nay
+    left -= s.tiet || 1; if (S.tasks.some(t => t.keyId === id)) return;   // da giao / da soan (lop chua hoc toi) -> tinh vao so tiet, khong giao lai
+    out.push({id: 'v:Văn:' + due + ':' + id, virtual: true, subject: 'Văn', source: 'P', content: k.soan.content, due, assigned: day, planDay: day, expire: true, prio: 'P2', status: 'todo', lessonNo: '', keyId: id, noQuiz: true, min: k.soan.min, note: ''}); });
+  return out;
+}
 function findLine(k, x){
   const i = (k.knowledge || []).indexOf(x), j = i < 0 ? (k.memorize || []).indexOf(x) : -1, pg = i >= 0 ? (k.knowPages || [])[i] : j >= 0 ? (k.memPages || [])[j] : 0;
   const i2 = i >= 0 ? i : (k.knowledge || []).findIndex(y => y.split(':')[0] === String(x).split(':')[0]), q = i2 >= 0 && (k.find || [])[i2];
@@ -2990,6 +3007,7 @@ function studentPlan(day){
   sp.groups.forEach(g => g.tasks.forEach(t => { const kid = t.snap.keyId, k = kid && S.keys[kid]; if (!k || Array.isArray(k.ck1Memo) || have.has('key:' + kid) || !(k.knowledge || []).length) return; have.add('key:' + kid);
     sp.knowledge.push({id: 'key:' + kid, subject: t.snap.subject, label: t.snap.subject, title: u(k.title || ''), pages: k.pages || '', upTo: 0, relearn: [],
       ...(isFindSj(t.snap.subject) ? {find: true, think: thinkOf(k, 0)} : {}), lines: k.knowledge.map((x, i) => ({x: u(isFindSj(t.snap.subject) ? findLine(k, x) : x), star: !!(k.knowMust || [])[i]})), mistakes: isFindSj(t.snap.subject) ? [] : (k.mistakes || []).map(u)}); }));
+  if (sp.groups.some(g => g.tasks.some(t => /^soan-/.test(t.snap.keyId || '')))) sp.knowledge.forEach(k => { if (k.find) k.think = ''; });   // chieu co bai soan: khong hoi them cau 'nghi sau'
   // Dong tieu diem chung theo loai ngay (vd 'P1: Toan ... nop T6') co the khong con dung khi ba doi bai -> thay bang danh sach mon chieu nay
   const focus = x => /^🎯/.test(x) && !/^🎯 Mai/.test(x) ? (sp.groups.length ? '🎯 Chiều nay: ' + sp.groups.map(g => g.subject).join(', ') + '.' : '') : x;
   return {day, title: msgPlain(msg.split('\n')[0]), head: [...examTTHead(day), ...actOf(day).map(a => `${a.em} ${a.from}–${a.to}: ${a.n} – làm bài từ 14:00, xong phần chính trước 15:40 rồi chuẩn bị đi; về nhà làm tiếp phần còn lại.`), ...sp.head.map(focus).filter(x => x.trim())], knowledge: sp.knowledge, groups: sp.groups, memo: sp.memo, tail: sp.tail,
@@ -3228,7 +3246,7 @@ function vietLineHTML(e, noImg){
   if (open && files.some(f => !VT.img[f])) setTimeout(() => vietImgLoad(files), 0);
   const st = !G ? '<b style="color:var(--p1)">chưa chấm</b> – nhắn Claude “chấm bài viết”, hoặc ba tự chấm bên dưới' : G.draft ? '<b style="color:var(--p1)">Claude đã chấm nháp – chờ ba duyệt</b>' : G.retake ? '📷 đã nhờ con chụp lại' : `<b style="color:var(--ok)">đã gửi nhận xét</b> ${stamp0At(G.at)}`;
   const ta = (k, n, r, ph) => `<label style="display:block;margin-top:8px"><b>${n}</b><textarea rows="${r}" data-vt="${esc(e.id)}" data-k="${k}" placeholder="${ph}" style="width:100%;margin-top:3px">${esc(F[k])}</textarea></label>`;
-  return `<details ${open ? 'open' : ''} data-kidq="vt${esc(e.id)}"><summary style="cursor:pointer">✍️ ${e.round >= 2 ? 'Bản sửa' : 'Bài viết'} <b>${esc(e.title || '')}</b> (${files.length} ảnh, ${hhmm(e.at)}): ${st}</summary>
+  return `<details ${open ? 'open' : ''} data-kidq="vt${esc(e.id)}"><summary style="cursor:pointer">${/^soan-/.test(e.vietId) ? '📖 Bài soạn' : e.round >= 2 ? '✍️ Bản sửa' : '✍️ Bài viết'} <b>${esc(e.title || '')}</b> (${files.length} ảnh, ${hhmm(e.at)}): ${st}</summary>
     ${D && D.prompt ? `<p style="margin:8px 0"><b>Đề:</b> ${esc(D.prompt)}</p>` : ''}
     <div style="display:flex;gap:10px;flex-wrap:wrap;margin:8px 0">${files.map((f, i) => { const s = VT.img[f]; return s && s.startsWith('data:') ? `<img src="${s}" alt="Trang ${i + 1} bài làm của con" data-act="vtZoom" data-f="${esc(f)}" style="width:${VT.zoom === f ? '100%' : '200px'};max-width:100%;border:1px solid var(--line);border-radius:8px;cursor:zoom-in">` : `<span class="muted">${s === 'err' ? 'Không tải được ảnh ' + (i + 1) : 'Đang tải ảnh ' + (i + 1) + '…'}</span>${s === 'err' ? `<button class="btn ghost xs" data-act="vtImg" data-ev="${esc(e.id)}">Tải lại</button>` : ''}`; }).join('')}</div>
     ${G && G.read ? `<details style="margin:6px 0"><summary class="muted" style="cursor:pointer">Chữ Claude đọc được từ ảnh (kiểm tra nếu nghi đọc nhầm)</summary><p style="white-space:pre-wrap">${esc(G.read)}</p></details>` : ''}

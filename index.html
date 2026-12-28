@@ -1070,22 +1070,23 @@ function ktSubmit(force){
 const VMAX = 4, VLV = {dat: ['✓ Đạt', 'kc-ok'], gan: ['◐ Gần đạt', 'kc-wait'], chua: ['✗ Chưa đạt', 'kc-no']};
 const vietOf = t => (t && t.snap && t.snap.keyId && S.viet[t.snap.keyId]) || null;
 const vietRuns = (t, v) => allEvents().filter(e => e.type === 'viet' && e.vietId === v.id && isOfTask(e, t));
+const isSoan = v => !!v && v.type === 'soan';   // ba 28/12: bai SOAN truoc buoi hoc – khong co ban sua, khong can dung het
 const vietG = e => { const g = e && S.grades[e.id]; return g && !g.draft ? g : null; };
 function vietBtnHTML(t, day){
   const v = vietOf(t); if (!v) return '';
   const rs = vietRuns(t, v), last = rs[rs.length - 1], g = vietG(last);
-  const st = !last ? 'viết vào tập xong thì chụp ảnh gửi' : g ? (g.retake ? 'ảnh chưa rõ – con chụp lại nhé' : last.round >= 2 ? 'đã có nhận xét bản sửa' : 'đã có nhận xét – xem rồi sửa 1 lần') : `đã gửi lúc ${hm(last.at)} · chờ nhận xét`;
-  return `<div class="ktbtn"><button class="btn ${!last || (g && !(last.round >= 2 && !g.retake)) ? 'hi' : 'line'}" data-act="vOpen" data-id="${esc(t.id)}" data-day="${day}">${!last ? '✍️ Xem đề & gửi bài viết' : g ? '💡 Xem nhận xét' : '✍️ Xem bài đã gửi'}</button><span class="small muted">${st}</span></div>`;
+  const st = !last ? (isSoan(v) ? 'đọc sách, ghi vào vở soạn rồi chụp ảnh gửi' : 'viết vào tập xong thì chụp ảnh gửi') : g ? (!g.retake && isSoan(v) ? 'đã có nhận xét' : g.retake ? 'ảnh chưa rõ – con chụp lại nhé' : last.round >= 2 ? 'đã có nhận xét bản sửa' : 'đã có nhận xét – xem rồi sửa 1 lần') : `đã gửi lúc ${hm(last.at)} · chờ nhận xét`;
+  return `<div class="ktbtn"><button class="btn ${!last || (g && (g.retake || (!isSoan(v) && last.round < 2))) ? 'hi' : 'line'}" data-act="vOpen" data-id="${esc(t.id)}" data-day="${day}">${!last ? (isSoan(v) ? '📖 Xem câu hỏi & gửi bài soạn' : '✍️ Xem đề & gửi bài viết') : g ? '💡 Xem nhận xét' : '✍️ Xem bài đã gửi'}</button><span class="small muted">${st}</span></div>`;
 }
 function vietTask(){ const o = S.vOpen; if (!o) return null; return findTask(planTasks(S.plans[o.day]), o.id); }
 function vietGradeHTML(v, e){
-  const g = vietG(e); if (!g) return `<div class="panel"><b>⏳ Bài ${e.round >= 2 ? 'sửa' : 'viết'} đã gửi lúc ${hm(e.at)}</b> (${(e.files || []).length} ảnh)<p class="small muted" style="margin:6px 0 0">Ba xem xong thì nhận xét sẽ hiện ở đây.</p></div>`;
+  const g = vietG(e); if (!g) return `<div class="panel"><b>⏳ Bài ${isSoan(v) ? 'soạn' : e.round >= 2 ? 'sửa' : 'viết'} đã gửi lúc ${hm(e.at)}</b> (${(e.files || []).length} ảnh)<p class="small muted" style="margin:6px 0 0">Ba xem xong thì nhận xét sẽ hiện ở đây.</p></div>`;
   if (g.retake) return `<div class="panel"><h2 style="margin:0">📷 Con chụp lại giúp ba nhé</h2><p style="margin:6px 0 0">${esc(g.comment || 'Ảnh chưa đọc được rõ. Chụp thẳng, đủ sáng, mỗi trang 1 ảnh.')}</p></div>`;
   const fix = (g.fix || []).filter(Boolean);
-  return `<div class="panel"><h2 style="margin:0">💡 Nhận xét ${e.round >= 2 ? 'bản sửa' : 'bài viết'}</h2>
+  return `<div class="panel"><h2 style="margin:0">💡 Nhận xét ${isSoan(v) ? 'bài soạn' : e.round >= 2 ? 'bản sửa' : 'bài viết'}</h2>
     <div class="vlv">${(v.criteria || []).filter(c => (g.levels || {})[c.k]).map(c => { const L = VLV[g.levels[c.k]] || VLV.gan; return `<span class="chip ${L[1]}">${esc(c.n)}: ${L[0]}</span>`; }).join('')}</div>
     ${g.good ? `<div class="model"><b>👍 Điểm tốt:</b> ${esc(g.good)}</div>` : ''}
-    ${fix.length ? `<div class="mis" style="margin-top:8px"><b>✏️ Con sửa ${fix.length} chỗ:</b><ol style="margin:4px 0 0;padding-left:20px">${fix.map(x => `<li>${esc(x)}</li>`).join('')}</ol></div>` : ''}
+    ${fix.length ? `<div class="mis" style="margin-top:8px"><b>✏️ ${isSoan(v) ? 'Lần soạn sau con để ý' : `Con sửa ${fix.length} chỗ`}:</b><ol style="margin:4px 0 0;padding-left:20px">${fix.map(x => `<li>${esc(x)}</li>`).join('')}</ol></div>` : ''}
     ${g.ask ? `<div class="yours"><b>🤔 Con nghĩ thêm:</b> ${esc(g.ask)}</div>` : ''}
     ${g.comment ? `<div class="yours"><b>💬 Ba nhắn:</b> ${esc(g.comment)}</div>` : ''}</div>`;
 }
@@ -1093,20 +1094,20 @@ function viewViet(){
   const t = vietTask(), v = vietOf(t);
   if (!v) return `<div class="panel" style="margin-top:20px"><p>Không tìm thấy đề bài viết.</p><button class="btn" data-tab="home">Về Hôm nay</button></div>`;
   const rs = vietRuns(t, v), last = rs[rs.length - 1], g = vietG(last), pics = S.vPics;
-  const canSend = !last || !!(g && (g.retake || last.round < 2)), round = !last ? 1 : g && g.retake ? last.round : last.round + 1;
+  const canSend = !last || !!(g && (g.retake || (!isSoan(v) && last.round < 2))), round = !last ? 1 : g && g.retake ? last.round : last.round + 1;
   const list = (h, xs) => (xs || []).length ? `<h3 style="font-size:17px;margin:12px 0 4px">${h}</h3><ul style="margin:0;padding-left:20px">${xs.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '';
   const say = (v.say || []).length && !last ? `<div class="kguide" style="margin-top:12px"><b>🗣️ Bước 1 – Nói trước cho ba nghe (1–2 phút):</b> ${v.say.map(esc).join(' ')}</div>` : '';
-  const send = !canSend ? '' : `<div class="panel"><h2 style="margin:0">📷 ${g && g.retake ? 'Chụp lại bài' : round >= 2 ? 'Gửi bản sửa' : 'Gửi bài viết'}</h2>
+  const send = !canSend ? '' : `<div class="panel"><h2 style="margin:0">📷 ${g && g.retake ? 'Chụp lại bài' : isSoan(v) ? 'Gửi bài soạn' : round >= 2 ? 'Gửi bản sửa' : 'Gửi bài viết'}</h2>
     <p class="small" style="margin:6px 0 10px">${round >= 2 && !(g && g.retake) ? 'Con chỉ viết lại những câu cần sửa vào tập (không chép lại cả bài), rồi chụp ảnh. ' : ''}Chụp thẳng, đủ sáng, mỗi trang 1 ảnh, chỉ chụp trang bài làm (tối đa ${VMAX} ảnh).</p>
     ${pics.length ? `<div class="vpics">${pics.map((p, i) => `<figure><img src="${p.url}" alt="Ảnh trang ${i + 1}"><figcaption>Trang ${i + 1}${S.vBusy ? '' : ` <button class="btn line" style="padding:2px 10px;font-size:12px" data-act="vDel" data-i="${i}">Bỏ ảnh</button>`}</figcaption></figure>`).join('')}</div>` : ''}
     ${S.vErr ? `<p class="err" role="alert">${esc(S.vErr)}</p>` : ''}
     <div class="actions">${pics.length < VMAX && !S.vBusy ? `<label class="btn ${pics.length ? 'line' : 'hi'} vpick">📷 ${pics.length ? 'Thêm trang' : 'Chụp / chọn ảnh'}<input type="file" accept="image/*" multiple data-vfile></label>` : ''}
       ${pics.length ? `<button class="btn" data-act="vSend" ${S.vBusy ? 'disabled' : ''}>${S.vBusy ? '⏳ ' + esc(S.vBusy) : `📤 Gửi ${pics.length} ảnh cho ba`}</button>` : ''}</div></div>`;
   return `<div class="panel quizhead" style="margin-top:20px;${sjStyle(v.subject)}"><button class="btn line" data-tab="home" style="float:right">← Về Hôm nay</button>
-      <div class="small" style="font-weight:700">${ic(v.subject)} ${esc(v.subject)} · ✍️ Viết vào tập</div><h2>${esc(v.title)}</h2><p class="small" style="margin:6px 0 0">${esc([v.length, v.min ? '~' + v.min + ' phút' : '', v.pages].filter(Boolean).join(' · '))}</p></div>
+      <div class="small" style="font-weight:700">${ic(v.subject)} ${esc(v.subject)} · ${isSoan(v) ? '📖 Soạn bài trước khi học' : '✍️ Viết vào tập'}</div><h2>${esc(v.title)}</h2><p class="small" style="margin:6px 0 0">${esc([v.length, v.min ? '~' + v.min + ' phút' : '', v.pages].filter(Boolean).join(' · '))}</p></div>
     ${[...rs].reverse().map(e => vietGradeHTML(v, e)).join('')}
-    <div class="panel"><h2 style="margin:0">Đề bài</h2><p style="font-size:17px;white-space:pre-wrap;margin:8px 0 0">${esc(v.prompt)}</p>${say}
-      ${list(last ? 'Khung gợi ý' : '✍️ Bước 2 – Viết theo khung này', v.frame)}${list('✔ Đọc lại trước khi chụp', v.check)}</div>${send}`;
+    <div class="panel"><h2 style="margin:0">${isSoan(v) ? 'Đọc sách rồi trả lời vào vở soạn' : 'Đề bài'}</h2><p style="font-size:17px;white-space:pre-wrap;margin:8px 0 0">${esc(v.prompt)}</p>${say}
+      ${list(last ? 'Khung gợi ý' : isSoan(v) ? '✍️ Bí thì bắt đầu câu như thế này' : '✍️ Bước 2 – Viết theo khung này', v.frame)}${list('✔ Đọc lại trước khi chụp', v.check)}</div>${send}`;
 }
 // Thu nho anh: canh dai toi da 1800 px, JPEG giam dan den < 700 KB (GitHub contents API tra noi dung file <= 1 MB)
 async function vietShrink(file){
@@ -1518,7 +1519,7 @@ function viewLog(evs){
     : e.type === 'read' ? `📖 Đọc xong kiến thức – ${esc(e.text || '')}`
     : e.type === 'check' ? `✔ Kiểm tra kết quả <b>${esc(e.subject)}</b> ${esc(e.book || '')} – ${esc(e.title || '')}: ${e.got}/${e.max} ý đúng (lần ${e.attempt})`
     : e.type === 'quiz' ? `📤 Nộp bài ôn <b>${esc(e.subject)}</b>: ${e.got}/${e.max} ý đúng${e.textN ? ' · ' + e.textN + ' câu tự luận' : ''} (lần ${e.attempt})`
-    : e.type === 'viet' ? `✍️ Gửi ${e.round >= 2 ? 'bản sửa' : 'bài viết'} <b>${esc(e.subject)}</b> – ${esc(e.title || '')} (${(e.files || []).length} ảnh)`
+    : e.type === 'viet' ? `✍️ Gửi ${/^soan-/.test(e.vietId) ? 'bài soạn' : e.round >= 2 ? 'bản sửa' : 'bài viết'} <b>${esc(e.subject)}</b> – ${esc(e.title || '')} (${(e.files || []).length} ảnh)`
     : e.type === 'ontap' ? `📚 Ôn tập HK-I <b>${esc(e.subject)}</b> – tự kiểm tra tổng hợp: ${e.got}/${e.max} ý đúng (lần ${e.attempt})`
     : e.type === 'redeem' ? `🎁 Xin đổi thưởng: <b>${esc(e.name || '')}</b> (🏅 ${esc(e.cost)})` : e.type === 'redeemCancel' ? '↩️ Huỷ phiếu đổi thưởng'
     : e.type === 'start' ? '▶️ Bắt đầu học' : e.type === 'finish' ? '🏁 Báo ba: con xong buổi chiều' : e.type === 'note' ? `💬 Nhắn ba: ${esc(e.text)}` : esc(e.type);
