@@ -300,6 +300,7 @@ mark.kwm{background:#ffe066;color:inherit;border-radius:4px;padding:0 3px;font-w
 .kfillrow{display:flex;gap:8px;flex-wrap:wrap}.kfill{flex:1 1 220px;min-width:0;font-size:16px;padding:9px 12px;border:2px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink)}.kfill:focus{border-color:var(--violet);outline:none}
 .vlv{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.vpics{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}.vpics figure{margin:0}.vpics img{width:100%;height:190px;object-fit:cover;border:2px solid var(--line);border-radius:12px}.vpics figcaption{font-size:13px;margin-top:4px;display:flex;justify-content:space-between;align-items:center}
 .vpick{position:relative;overflow:hidden;cursor:pointer}.vpick input{position:absolute;inset:0;opacity:0;cursor:pointer;font-size:0}.vpick:focus-within{outline:3px solid var(--violet);outline-offset:2px}
+.kfind{margin:12px 16px;padding-left:22px}.kfind li{margin-bottom:8px}
 .kguide{background:var(--grid);border-radius:10px;padding:8px 10px;margin-bottom:8px}
 .chip.kc-ok{background:var(--ok-soft);color:var(--ok)}.chip.kc-no{background:var(--no-soft);color:var(--no)}.chip.kc-wait{background:var(--mid-soft);color:var(--mid)}
 .kpart.k-wrong .kq{color:var(--no)}
@@ -1311,7 +1312,7 @@ function planHTML(p, day, evs){
   return `<div class="headline">${OWL(52)}<div><div class="t">${esc(p.title)}</div>${head}</div></div>
     ${p.knowledge && p.knowledge.length ? `<div class="actions"><button class="btn soft" data-tab="know">💡 Đọc ${p.knowledge.length} phần kiến thức cần nắm trước</button></div>` : ''}
     <div class="timeline">${blocks || '<p class="muted">Không có bài tập cho buổi này. 🌿</p>'}</div>
-    ${p.memo ? '<p class="hint" style="border:0;border-radius:12px"><b>🧠 Học thuộc:</b> làm sau bài tập – gấp vở, tự nói to từng dòng có ⭐ ở mục Kiến thức. Tối ba hỏi bài.</p>' : ''}
+    ${p.memo ? '<p class="hint" style="border:0;border-radius:12px"><b>🧠 Học thuộc:</b> làm sau bài tập – gấp vở, tự nói to từng dòng có ⭐ ở mục Kiến thức (môn Văn: học từ vở con tự ghi). Tối ba hỏi bài.</p>' : ''}
     <div class="legend"><span><b style="color:var(--ok)">${MARK_SVG.ok}</b> xong đủ</span><span><b style="color:var(--mid)">${MARK_SVG.unsure}</b> xong nhưng chưa chắc đúng</span><span><b style="color:var(--no)">${MARK_SVG.no}</b> chưa xong / không làm được</span></div>
     ${(p.tail || []).length ? `<ul class="tail">${p.tail.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}`;
 }
@@ -1332,8 +1333,14 @@ function viewKnow(evs){
   const readIds = new Set(evs.filter(e => e.type === 'read' && e.planDay === day).map(e => e.kid));
   return `<div class="panel" style="margin:20px 0 16px"><div class="ph"><h2>Kiến thức cần nắm – ${S.view === 'today' ? 'chiều nay' : 'ngày mai'}</h2>
     <div class="daytoggle" role="group"><button data-act="view" data-v="today" aria-pressed="${S.view === 'today'}">Chiều nay</button><button data-act="view" data-v="tomorrow" aria-pressed="${S.view === 'tomorrow'}">Ngày mai</button></div></div>
-    <p class="small muted" style="margin:0">Đọc trước khi làm bài tập. Dòng có ⭐ là phần cần học thuộc. Bấm <b>🙈 Tự kiểm tra</b> để che các dòng ⭐, tự nói to rồi bấm vào dòng để xem lại.</p></div>
-    ${ks.length ? `<div class="kgrid">${ks.map(k => { const q = !!S.quiz[k.id], rd = readIds.has(k.id); return `<article class="kcard ${q ? 'quiz' : ''}">
+    <p class="small muted" style="margin:0">Đọc trước khi làm bài tập. Dòng có ⭐ là phần cần học thuộc. Môn Văn: app chỉ ghi câu hỏi và số trang, con <b>mở sách tìm rồi ghi vào vở</b>. Bấm <b>🙈 Tự kiểm tra</b> để che các dòng ⭐, tự nói to rồi bấm vào dòng để xem lại.</p></div>
+    ${ks.length ? `<div class="kgrid">${ks.map(k => { const q = !!S.quiz[k.id], rd = readIds.has(k.id);
+      if (k.find) return `<article class="kcard"><header style="${sjStyle(k.subject || k.label)}"><div class="small" style="font-weight:700">${ic(k.subject || k.label)} ${esc(k.label)}${k.pages ? ' · ' + esc(k.pages) : ''}</div><h3>${esc(k.title)}</h3><div class="small">🔎 Mở sách tìm, rồi ghi vào vở</div></header>
+      ${(k.relearn || []).length ? `<div class="mis" style="margin-top:12px"><b>Tìm lại (lần trước chưa thuộc):</b><br>${k.relearn.map(esc).join('<br>')}</div>` : ''}
+      <ol class="kfind">${k.lines.map(l => `<li>${esc(l.x)}${l.star ? ' ⭐' : ''}</li>`).join('')}</ol>
+      ${k.think ? `<div class="kguide" style="margin:0 16px 12px"><b>🤔 Nghĩ sâu hơn (trả lời miệng cho ba):</b><br>${esc(k.think)}</div>` : ''}
+      <footer>${rd ? '<span class="ok-note">✓ Con đã tìm và ghi vào vở</span>' : `<button class="btn soft" data-act="read" data-k="${esc(k.id)}" data-t="${esc(k.label + ' – ' + k.title)}" data-day="${day}">📓 Con đã tìm và ghi vào vở</button>`}</footer></article>`;
+      return `<article class="kcard ${q ? 'quiz' : ''}">
       <header style="${sjStyle(k.subject || k.label)}"><div class="small" style="font-weight:700">${ic(k.subject || k.label)} ${esc(k.label)}${k.pages ? ' · ' + esc(k.pages) : ''}</div><h3>${esc(k.title)}</h3>${k.upTo ? `<div class="small">Phần đã học đến tr.${k.upTo}</div>` : ''}</header>
       ${(k.relearn || []).length ? `<div class="mis" style="margin-top:12px"><b>Học lại (lần trước chưa thuộc):</b><br>${k.relearn.map(esc).join('<br>')}</div>` : ''}
       <ul>${k.lines.map((l, i) => `<li class="${l.star ? 'star' : ''} ${S.reveal[k.id + '#' + i] ? 'show' : ''}" ${q && l.star ? `data-act="reveal" data-k="${esc(k.id + '#' + i)}"` : ''}><span class="k">${esc(l.x)}</span></li>`).join('')}</ul>

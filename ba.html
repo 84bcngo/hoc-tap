@@ -1424,10 +1424,11 @@ function childMessage0(day){
       const cut = k && mx && kn.length < k.knowledge.length;
       L.push('', `🔑 **[${lab}] ${u(ttl)}**${pg ? ` (${pg})` : ''}${cut ? ` [[gray|– phần đã học đến tr.${mx}]]` : ''}${x && x.from ? ` [[orange|(học từ ${fmt(x.from)}, ${quizState(x.id).checked ? 'còn câu chưa thuộc' : 'chưa kiểm tra'})]]` : ''}`);
       const {wrongQ, memL} = x ? memLines(x, mx) : {wrongQ: [], memL: []};
-      wrongQ.forEach(q => L.push(STAR + ' [[red|Học lại (lần trước chưa thuộc):]] ' + u(q.a || q.q)));
+      wrongQ.forEach(q => L.push(STAR + ' [[red|Học lại (lần trước chưa thuộc):]] ' + u(isFindSj(sj) ? q.q : q.a || q.q)));
       const lines = k ? keyLines(k, mx, x && x.key === k ? null : memL).map(o => ({x: o.x, star: o.star})) : memL.map(m => ({x: m, star: true}));   // ba 25/11: luon hien ⭐ theo knowMust (truoc chi hien khi co muc hoc thuoc)
+      const VF = isFindSj(sj); if (VF) lines.forEach(o => { o.x = findLine(k0, o.x); });
       lines.forEach(o => L.push((o.star ? STAR + ' ' : '– ') + u(o.x)));
-      if (SP) SP.knowledge.push({id: sj + '|' + no, subject: sj, mistakes: ((k || {}).mistakes || []).map(x => u(x)), label: lab, title: u(ttl), pages: pg || '', upTo: cut ? mx : 0, relearn: wrongQ.map(q => u(q.a || q.q)), lines: lines.map(o => ({x: u(o.x), star: !!o.star}))});
+      if (SP) SP.knowledge.push({id: sj + '|' + no, subject: sj, ...(VF ? {find: true, think: thinkOf(k0, mx)} : {}), mistakes: VF ? [] : ((k || {}).mistakes || []).map(x => u(x)), label: lab, title: u(ttl), pages: pg || '', upTo: cut ? mx : 0, relearn: wrongQ.map(q => u(VF ? q.q + (q.page ? ' (SGK tr.' + q.page + ')' : '') : q.a || q.q)), lines: lines.map(o => ({x: u(o.x), star: !!o.star}))});
     });
   }
   if (groups.length) L.push('', `[[orange|✏️ ${kList.length ? '2' : '1'}. BÀI TẬP]]`);
@@ -2963,6 +2964,15 @@ const STORE = () => S.store === 'gh' ? GH : LOCAL;
 /* ============ GIAO KE HOACH CHO CON (app hoc sinh) ============ */
 let SP = null;
 function spSnap(t){ const o = {}; ['subject','content','lessonNo','book','source','due','assigned','part','keyId','prio','planDay','checkDue','backlog','min','exam','note','noQuiz'].forEach(k => { if (t[k] !== undefined && t[k] !== '' && t[k] !== null) o[k] = t[k]; }); return o; }
+// Ba 28/12: mon Van KHONG hien san kien thuc cho con – chi hien cau hoi + so trang de con mo sach tim, ghi vao vo; them 1 cau 'nghi sau' (van dung).
+//   keys[..].find[i] = cau hoi ung voi knowledge[i] (khong co -> tu lay phan truoc dau ':'); keys[..].think = [{q, page}]. De cuong cuoi ki (ck1Memo) khong ap dung. App ba van thay du kien thuc.
+const isFindSj = sj => sj === 'Văn';
+function findLine(k, x){
+  const i = (k.knowledge || []).indexOf(x), j = i < 0 ? (k.memorize || []).indexOf(x) : -1, pg = i >= 0 ? (k.knowPages || [])[i] : j >= 0 ? (k.memPages || [])[j] : 0;
+  const i2 = i >= 0 ? i : (k.knowledge || []).findIndex(y => y.split(':')[0] === String(x).split(':')[0]), q = i2 >= 0 && (k.find || [])[i2];
+  return (pg ? 'Mở SGK tr.' + pg + ': ' : 'Mở SGK: ') + (q || 'tìm và ghi lại – ' + clip(String(x).split(/[:;(.]/)[0].trim(), 80));
+}
+const thinkOf = (k, mx) => { const t = (k.think || []).filter(q => !mx || !q.page || q.page <= mx).pop(); return t ? t.q : ''; };   // chi 1 cau, gan phan vua hoc nhat
 // Ke hoach co cau truc cho app hoc sinh – dung lai dung logic tin nhan Zalo (childMessage0)
 function studentPlan(day){
   SP = {_gs: [], head: [], knowledge: [], groups: [], memo: false, tail: []};
@@ -2979,7 +2989,7 @@ function studentPlan(day){
       lines: k.ck1Memo.map(m => ({x: u(m.a ? m.q + ' → ' + m.a : m.q), star: true})), mistakes: []}); }));
   sp.groups.forEach(g => g.tasks.forEach(t => { const kid = t.snap.keyId, k = kid && S.keys[kid]; if (!k || Array.isArray(k.ck1Memo) || have.has('key:' + kid) || !(k.knowledge || []).length) return; have.add('key:' + kid);
     sp.knowledge.push({id: 'key:' + kid, subject: t.snap.subject, label: t.snap.subject, title: u(k.title || ''), pages: k.pages || '', upTo: 0, relearn: [],
-      lines: k.knowledge.map((x, i) => ({x: u(x), star: !!(k.knowMust || [])[i]})), mistakes: (k.mistakes || []).map(u)}); }));
+      ...(isFindSj(t.snap.subject) ? {find: true, think: thinkOf(k, 0)} : {}), lines: k.knowledge.map((x, i) => ({x: u(isFindSj(t.snap.subject) ? findLine(k, x) : x), star: !!(k.knowMust || [])[i]})), mistakes: isFindSj(t.snap.subject) ? [] : (k.mistakes || []).map(u)}); }));
   // Dong tieu diem chung theo loai ngay (vd 'P1: Toan ... nop T6') co the khong con dung khi ba doi bai -> thay bang danh sach mon chieu nay
   const focus = x => /^🎯/.test(x) && !/^🎯 Mai/.test(x) ? (sp.groups.length ? '🎯 Chiều nay: ' + sp.groups.map(g => g.subject).join(', ') + '.' : '') : x;
   return {day, title: msgPlain(msg.split('\n')[0]), head: [...examTTHead(day), ...actOf(day).map(a => `${a.em} ${a.from}–${a.to}: ${a.n} – làm bài từ 14:00, xong phần chính trước 15:40 rồi chuẩn bị đi; về nhà làm tiếp phần còn lại.`), ...sp.head.map(focus).filter(x => x.trim())], knowledge: sp.knowledge, groups: sp.groups, memo: sp.memo, tail: sp.tail,
