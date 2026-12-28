@@ -1563,7 +1563,7 @@ const uiSj = sj => { const k = UI_SJ[sj] || 'khac'; return `background:var(--s-$
 function uiChatUnread(){ try{ if (typeof CHAT === 'undefined' || CHAT.open) return 0; return chatMsgs().filter(m => m.from === 'con' && m.at > CHAT.seen).length; }catch(e){ return 0; } }
 function uiHelpTasks(){ return S.tasks.filter(t => isOpen(t) && t.status === 'help' && (!t.planDay || t.planDay <= addDays(TODAY, 1))); }
 function uiInboxCount(){
-  let n = uiChatUnread() + uiHelpTasks().length;
+  let n = uiChatUnread() + uiHelpTasks().length + vietWait().length;
   try{ if (typeof HHB !== 'undefined' && HHB.loaded) n += hhLedgerBa().wait.length; }catch(e){}
   return n;
 }
@@ -1573,6 +1573,7 @@ function uiInboxHTML(day, helpItems){
   const help = uiHelpTasks(), rev = (helpItems || []).filter(t => t.status === 'review').slice(0, 6);
   if (un) items.push(`<div class="it"><span class="ic">💬</span><span class="tx"><b>${un} tin nhắn mới của con</b></span><button class="btn" data-act="uiChat">Mở trò chuyện</button></div>`);
   help.forEach(t => items.push(`<div class="it"><span class="ic">✗</span><span class="tx"><b>Con cần giúp</b> · <span class="sjdot small" style="${uiSj(t.subject)}">${esc(t.subject)}</span> ${esc(clip(t.content, 90))}</span><button class="btn ghost" data-act="uiOpenTask" data-id="${esc(t.id)}">Xem bài</button></div>`));
+  vietWait().forEach(e => items.push(`<div class="it" style="display:block"><span class="sjdot small" style="${uiSj(e.subject)}">${esc(e.subject)}</span> <div class="small" style="margin-top:6px">${vietLineHTML(e)}</div></div>`));
   const red0 = red.map(x => hhReqRow(x).replace('<div class="row" style="padding:8px 0;border-top:1px dashed var(--line)">', '<div class="it">'));
   items.push(...red0);
   if (!items.length && !rev.length) return '';
@@ -2604,6 +2605,7 @@ app.addEventListener('click', async e => {
     case 'hhDec': case 'hhBonus': case 'hhBonusDel': case 'hhCatAdd': case 'hhCatDel': case 'hhCatSave': case 'hhDay': await hhAct(d); break;
     case 'doBaiPrint': doBaiPrint(); break;
     case 'kidGrade': kidGradeSet(d.ev, {grades: {[d.q]: d.v}}); break;
+    case 'vtZoom': case 'vtImg': case 'vtLv': case 'vtSend': case 'vtRetake': vietAct(d); break;
     case 'kidReveal': kidRevealSet(d.ev, d.v === '1'); break;
     case 'kidComment': kidGradeSet(d.ev, {comment: (document.getElementById('kc_' + d.ev) || {}).value || ''}); break;
     case 'storeFile': try{ localStorage.setItem('tro-ly-6a14-store', 'file'); }catch(x){} location.reload(); break;
@@ -2951,6 +2953,7 @@ const GH = (() => {
     // ---- kho cua con ----
     kidList: dir => listDir(KID(), dir),
     kidGet: path => getJSON(KID(), path),
+    kidImg: async path => 'data:image/jpeg;base64,' + String((await api(KID(), path)).content || '').replace(/\s/g, ''),   // anh bai viet (< 1 MB)
     kidPut: (path, obj, sha0, msg) => putText(KID(), path, JSON.stringify(obj, null, 1), sha0, msg)
   };
   return GH;
@@ -3199,6 +3202,44 @@ async function kidGradeSave(evId, tries = 0){
     toast('Đã gửi kết quả chấm cho con'); }
   catch(e){ if ((e.status === 409 || e.status === 422) && tries < 4){ delete KID.gsha[evId]; return kidGradeSave(evId, tries + 1); } delete KID.gsha[evId]; toast('Chưa gửi được kết quả chấm – thử lại'); }
 }
+/* ============ BAI VIET CUA CON (ba 28/12): anh chup vo -> Claude cham nhap (draft) -> ba sua, duyet -> con xem ============
+   su kien 'viet' {vietId, round, files}; cham-bai/<idSuKien>.json {type:'viet', draft, levels, good, fix[], ask, comment, retake} */
+const VT = {defs: {}, img: {}, d: {}};
+const VT_LV = [['dat', '✓ Đạt'], ['gan', '◐ Gần đạt'], ['chua', '✗ Chưa đạt']];
+const vietEvs = t => KID.events.filter(e => e.type === 'viet' && (e.taskId === t.id || (t.fromV && e.taskId === t.fromV)));
+// Bai cho ba duyet: lan gui moi nhat cua moi de chua co nhan xet da duyet
+function vietWait(){ const m = {}; KID.events.filter(e => e.type === 'viet').forEach(e => { m[e.vietId] = e; }); return Object.values(m).filter(e => { const G = KID.grades[e.id]; return !G || G.draft; }); }
+async function vietDefLoad(id){ if (VT.defs[id]) return; VT.defs[id] = {criteria: []}; try{ const g = await GH.kidGet('bai-viet/' + id + '.json'); if (g.obj){ VT.defs[id] = g.obj; render(); } else delete VT.defs[id]; }catch(e){ delete VT.defs[id]; } }
+async function vietImgLoad(files){ for (const f of files) if (!VT.img[f]){ VT.img[f] = 'wait'; try{ VT.img[f] = await GH.kidImg(f); }catch(e){ VT.img[f] = 'err'; } } render(); }
+const vietForm = e => { const G = KID.grades[e.id] || {}, d = VT.d[e.id] || {}; return {levels: {...(G.levels || {}), ...(d.levels || {})}, good: d.good ?? G.good ?? '', fix: d.fix ?? (G.fix || []).join('\n'), ask: d.ask ?? G.ask ?? '', comment: d.comment ?? G.comment ?? ''}; };
+function vietLineHTML(e, noImg){
+  const G = KID.grades[e.id], D = VT.defs[e.vietId], F = vietForm(e), files = e.files || [], open = !!KID.open['vt' + e.id];
+  if (!D) setTimeout(() => vietDefLoad(e.vietId), 0);
+  if (open && files.some(f => !VT.img[f])) setTimeout(() => vietImgLoad(files), 0);
+  const st = !G ? '<b style="color:var(--p1)">chưa chấm</b> – nhắn Claude “chấm bài viết”, hoặc ba tự chấm bên dưới' : G.draft ? '<b style="color:var(--p1)">Claude đã chấm nháp – chờ ba duyệt</b>' : G.retake ? '📷 đã nhờ con chụp lại' : `<b style="color:var(--ok)">đã gửi nhận xét</b> ${stamp0At(G.at)}`;
+  const ta = (k, n, r, ph) => `<label style="display:block;margin-top:8px"><b>${n}</b><textarea rows="${r}" data-vt="${esc(e.id)}" data-k="${k}" placeholder="${ph}" style="width:100%;margin-top:3px">${esc(F[k])}</textarea></label>`;
+  return `<details ${open ? 'open' : ''} data-kidq="vt${esc(e.id)}"><summary style="cursor:pointer">✍️ ${e.round >= 2 ? 'Bản sửa' : 'Bài viết'} <b>${esc(e.title || '')}</b> (${files.length} ảnh, ${hhmm(e.at)}): ${st}</summary>
+    ${D && D.prompt ? `<p style="margin:8px 0"><b>Đề:</b> ${esc(D.prompt)}</p>` : ''}
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin:8px 0">${files.map((f, i) => { const s = VT.img[f]; return s && s.startsWith('data:') ? `<img src="${s}" alt="Trang ${i + 1} bài làm của con" data-act="vtZoom" data-f="${esc(f)}" style="width:${VT.zoom === f ? '100%' : '200px'};max-width:100%;border:1px solid var(--line);border-radius:8px;cursor:zoom-in">` : `<span class="muted">${s === 'err' ? 'Không tải được ảnh ' + (i + 1) : 'Đang tải ảnh ' + (i + 1) + '…'}</span>${s === 'err' ? `<button class="btn ghost xs" data-act="vtImg" data-ev="${esc(e.id)}">Tải lại</button>` : ''}`; }).join('')}</div>
+    ${G && G.read ? `<details style="margin:6px 0"><summary class="muted" style="cursor:pointer">Chữ Claude đọc được từ ảnh (kiểm tra nếu nghi đọc nhầm)</summary><p style="white-space:pre-wrap">${esc(G.read)}</p></details>` : ''}
+    ${((D && D.criteria) || []).map(c => `<div class="row" style="gap:6px;margin-top:6px"><span style="min-width:170px">${esc(c.n)}</span>${VT_LV.map(([k, n]) => `<button class="btn ${F.levels[c.k] === k ? '' : 'ghost'} xs" aria-pressed="${F.levels[c.k] === k}" data-act="vtLv" data-ev="${esc(e.id)}" data-k="${esc(c.k)}" data-v="${k}">${n}</button>`).join('')}</div>`).join('')}
+    ${ta('good', '👍 Điểm tốt', 2, 'Một điểm con làm tốt')}${ta('fix', '✏️ Cần sửa (mỗi dòng 1 ý, tối đa 2 ý)', 3, 'Gợi ý để con tự sửa, không viết hộ')}${ta('ask', '🤔 Câu hỏi nghĩ thêm', 2, '')}${ta('comment', '💬 Ba nhắn thêm', 2, '')}
+    <div class="row" style="gap:8px;margin-top:8px"><button class="btn" data-act="vtSend" data-ev="${esc(e.id)}">${G && !G.draft && !G.retake ? 'Gửi lại nhận xét' : '✅ Duyệt & gửi cho con'}</button><button class="btn ghost" data-act="vtRetake" data-ev="${esc(e.id)}">📷 Nhờ con chụp lại</button></div>
+  </details>`;
+}
+const vietTaskHTML = t => { const es = vietEvs(t); return es.length ? [...es].reverse().map(e => `<div class="small qline">${vietLineHTML(e)}</div>`).join('') : ''; };
+function vietAct(d){
+  const id = d.ev, e = KID.events.find(x => x.id === id);
+  if (d.act === 'vtZoom'){ VT.zoom = VT.zoom === d.f ? '' : d.f; render(); return; }
+  if (!e) return;
+  if (d.act === 'vtImg'){ (e.files || []).forEach(f => { if (VT.img[f] === 'err') delete VT.img[f]; }); render(); return; }
+  if (d.act === 'vtLv'){ const v = VT.d[id] = VT.d[id] || {}; v.levels = {...(v.levels || {}), [d.k]: d.v}; render(); return; }
+  const F = vietForm(e), G0 = KID.grades[id] || {}, fix = F.fix.split('\n').map(x => x.trim()).filter(Boolean);
+  if (d.act === 'vtSend' && !F.good.trim() && !fix.length && !F.comment.trim() && !Object.keys(F.levels).length){ toast('Ba chọn mức hoặc ghi nhận xét trước'); return; }
+  KID.grades[id] = {...G0, type: 'viet', ev: id, vietId: e.vietId, subject: e.subject, levels: F.levels, good: F.good.trim(), fix, ask: F.ask.trim(), comment: F.comment.trim(), draft: false, retake: d.act === 'vtRetake', at: new Date().toISOString()};
+  delete VT.d[id]; render(); kidGradeSave(id);
+}
+document.addEventListener('input', e => { const t = e.target; if (t && t.dataset && t.dataset.vt){ const v = VT.d[t.dataset.vt] = VT.d[t.dataset.vt] || {}; v[t.dataset.k] = t.value; } }, true);
 function kidPanelHTML(day){
   if (S.store !== 'gh') return '';
   const ev = KID.events.filter(e => (e.day || String(e.at).slice(0,10)) === day && e.type !== 'seen');
@@ -3211,6 +3252,7 @@ function kidPanelHTML(day){
     : e.type === 'read' ? `📖 Đã đọc kiến thức – ${esc(e.text || '')}`
     : e.type === 'check' ? `✔ Tự kiểm tra kết quả <b>${esc(e.subject)}</b> ${esc(e.book || '')} – ${esc(e.title || '')} (lần ${e.attempt}): <b>${e.got}/${e.max}</b> ý đúng${Object.values(e.res || {}).some(v => v.r === 'wrong') ? ' · ' + Object.entries(e.res).filter(([k, v]) => v.r === 'wrong').map(([k]) => k).join(', ') + ' sai' : ''}`
     : e.type === 'quiz' ? quizLineHTML(e)
+    : e.type === 'viet' ? `✍️ Gửi ${e.round >= 2 ? 'bản sửa' : 'bài viết'} <b>${esc(e.subject)}</b> – ${esc(e.title || '')} (${(e.files || []).length} ảnh)`
     : e.type === 'ontap' ? `📚 Ôn tập HK-I <b>${esc(e.subject || '')}</b>: ${e.got}/${e.max} ý đúng (lần ${e.attempt})`
     : e.type === 'start' ? '▶️ Con bắt đầu học' : e.type === 'finish' ? `🏁 Con báo đã xong buổi học${e.text ? ' – ' + esc(e.text) : ''}`
     : e.type === 'note' ? `💬 Con nhắn ba: <b>${esc(e.text || '')}</b>` : e.type === 'redeem' ? `🎁 Con xin đổi thưởng: <b>${esc(e.name || '')}</b> (🏅 ${esc(e.cost)})` : e.type === 'redeemCancel' ? '↩️ Con huỷ phiếu đổi thưởng' : esc(e.type);
@@ -3223,7 +3265,7 @@ function kidPanelHTML(day){
   </section>`;
 }
 // Nho khung "Xem bai lam" dang mo khi trang ve lai
-document.addEventListener('toggle', e => { const d = e.target; if (d && d.dataset && d.dataset.kidq) KID.open[d.dataset.kidq] = d.open; }, true);
+document.addEventListener('toggle', e => { const d = e.target; if (!(d && d.dataset && d.dataset.kidq)) return; const k = d.dataset.kidq, was = !!KID.open[k]; KID.open[k] = d.open; if (d.open && !was && k.startsWith('vt')) render(); }, true);   // bai viet: mo ra moi tai anh
 document.addEventListener('input', e => { const t = e.target; if (t && t.id && t.id.startsWith('kc_')) KID.cdraft[t.id.slice(3)] = t.value; }, true);
 
 /* ============ TAB HOM NAY (ba 30/10): NHIEM VU DA GIAO + PHIEU DO BAI ============ */
@@ -3477,7 +3519,7 @@ function taskBoardHTML(day, checkList){
     const kid = t.kidAt && (t.status || 'todo') !== 'todo' ? `<span class="chip" style="background:${kst[1]};color:${kst[2]}">📱 Con: ${kst[0]} · ${hhmm(t.kidAt)}</span>` : '';
     const del = isV ? '' : S.confirmDel === t.id ? `<button class="btn danger xs" data-act="del" data-id="${esc(t.id)}">Xác nhận xoá</button><button class="btn ghost xs" data-act="cancelDel">Không xoá</button>` : `<button class="btn ghost xs" data-act="askDel" data-id="${esc(t.id)}">🗑 Xoá bài</button>`;
     const ed = `<div class="tedit small">${kid}<label>Giao chiều <input type="date" data-tedit="planDay" data-id="${esc(t.id)}" value="${esc(t.planDay || '')}"></label><label>Hạn nộp <input type="date" data-tedit="due" data-id="${esc(t.id)}" value="${esc(t.due || '')}"></label>${del}${isV ? '<span class="muted">bài tự động – đổi ngày thì app lưu thành bài riêng</span>' : ''}</div>`;
-    const quiz = (q ? `<div class="small qline">${quizLineHTML(q)}</div>` : '') + ktLineHTML(t);
+    const quiz = (q ? `<div class="small qline">${quizLineHTML(q)}</div>` : '') + ktLineHTML(t) + vietTaskHTML(t);
     const keys = hide ? '' : (kb(tg.filter(x => x.tid === t.id)) || missNote(t));
     const dob = !hide && s.snap && s.snap.noQuiz && s.snap.keyId ? doBaiTableHTML(day, s, i) : '';
     const ok = 'tk:' + t.id, pr = prioOf(t, day), stt = t.status || 'todo';

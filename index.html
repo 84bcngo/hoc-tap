@@ -297,6 +297,9 @@ mark.kwm{background:#ffe066;color:inherit;border-radius:4px;padding:0 3px;font-w
 .kopts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.kopts .opt{justify-content:center;text-align:center;font-size:15px}
 .kopts.one{grid-template-columns:1fr}.kopts.one .opt{justify-content:flex-start;text-align:left;font-size:14px}
 .kopts .opt.skip{grid-column:1/-1;font-size:13px;border-style:dashed}
+.kfillrow{display:flex;gap:8px;flex-wrap:wrap}.kfill{flex:1 1 220px;min-width:0;font-size:16px;padding:9px 12px;border:2px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink)}.kfill:focus{border-color:var(--violet);outline:none}
+.vlv{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.vpics{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}.vpics figure{margin:0}.vpics img{width:100%;height:190px;object-fit:cover;border:2px solid var(--line);border-radius:12px}.vpics figcaption{font-size:13px;margin-top:4px;display:flex;justify-content:space-between;align-items:center}
+.vpick{position:relative;overflow:hidden;cursor:pointer}.vpick input{position:absolute;inset:0;opacity:0;cursor:pointer;font-size:0}.vpick:focus-within{outline:3px solid var(--violet);outline-offset:2px}
 .kguide{background:var(--grid);border-radius:10px;padding:8px 10px;margin-bottom:8px}
 .chip.kc-ok{background:var(--ok-soft);color:var(--ok)}.chip.kc-no{background:var(--no-soft);color:var(--no)}.chip.kc-wait{background:var(--mid-soft);color:var(--mid)}
 .kpart.k-wrong .kq{color:var(--no)}
@@ -399,6 +402,7 @@ const OWL = (sz = 64) => `<svg class="owl" width="${sz}" height="${sz}" viewBox=
 
 /* ============ TRANG THAI ============ */
 const S = {
+  viet: {}, vPics: [], vOpen: null, vBusy: '', vErr: '', vEv: '',   // bai viet chup anh (ba 28/12)
   cfg: (c => { if (c && (!c.name || c.name === 'Minh')){ c.name = 'Hạ An'; ls.set(CFG_KEY, c); } return c; })(ls.get(CFG_KEY, {})),
   tab: ['home','know','add','tkb','award','log'].includes(location.hash.slice(1)) ? location.hash.slice(1) : 'home', chatOpen: location.hash === '#chat',
   view: 'today',          // today | tomorrow
@@ -413,8 +417,8 @@ const S = {
   quiz: {}, reveal: {}, rPick: '', toast: '', prog: {}, nt: {subject: '', content: '', source: 'V', due: ''}, note: '', setupErr: '', busy: false
 };
 // Ban tam de mo app khi mat mang
-(() => { const c = ls.get(CACHE_KEY, null); if (c){ S.plans = c.plans || {}; S.common = c.common || null; S.remote = c.remote || {}; S.quizzes = c.quizzes || {}; S.grades = c.grades || {}; S.kt = c.kt || {}; S.ontap = c.ontap || {}; S.otLich = c.otLich || null; Object.values(S.ontap).forEach(o => S.quizzes[o.id] = o); } })();
-const saveCache = () => { const keep = {}; Object.keys(S.plans).sort().slice(-12).forEach(k => keep[k] = S.plans[k]); ls.set(CACHE_KEY, {plans: keep, common: S.common, remote: S.remote, quizzes: S.quizzes, grades: S.grades, kt: S.kt, ontap: S.ontap, otLich: S.otLich}); };
+(() => { const c = ls.get(CACHE_KEY, null); if (c){ S.plans = c.plans || {}; S.common = c.common || null; S.remote = c.remote || {}; S.quizzes = c.quizzes || {}; S.grades = c.grades || {}; S.kt = c.kt || {}; S.viet = c.viet || {}; S.ontap = c.ontap || {}; S.otLich = c.otLich || null; Object.values(S.ontap).forEach(o => S.quizzes[o.id] = o); } })();
+const saveCache = () => { const keep = {}; Object.keys(S.plans).sort().slice(-12).forEach(k => keep[k] = S.plans[k]); ls.set(CACHE_KEY, {plans: keep, common: S.common, remote: S.remote, quizzes: S.quizzes, grades: S.grades, kt: S.kt, viet: S.viet, ontap: S.ontap, otLich: S.otLich}); };
 
 /* ============ GITHUB ============ */
 const b64 = s => { const b = new TextEncoder().encode(s); let o = ''; for (let i = 0; i < b.length; i += 0x8000) o += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000)); return btoa(o); };
@@ -442,9 +446,10 @@ async function loadOntap(files){
 }
 async function loadAll(){
   const T = today(), days = [T, addDays(T, 1)];
-  const [kh, cg, common, bo, cb, kt, ot] = await Promise.all([listDir('ke-hoach'), listDir('con-ghi'), getJSON('chung/chung.json'), listDir('bai-on'), listDir('cham-bai'), listDir('kiem-tra'), listDir('on-tap/HK1')]);
+  const [kh, cg, common, bo, cb, kt, ot, bv] = await Promise.all([listDir('ke-hoach'), listDir('con-ghi'), getJSON('chung/chung.json'), listDir('bai-on'), listDir('cham-bai'), listDir('kiem-tra'), listDir('on-tap/HK1'), listDir('bai-viet')]);
   await loadOntap(ot);
   await Promise.all(kt.filter(f => /\.json$/.test(f.name)).map(async f => { const id = f.name.replace(/\.json$/, ''); if (S.kt[id] && S.kt[id]._sha === f.sha) return; const g = await getJSON('kiem-tra/' + f.name); if (g.obj){ g.obj._sha = g.sha; S.kt[id] = g.obj; } }));
+  await Promise.all(bv.filter(f => /\.json$/.test(f.name)).map(async f => { const id = f.name.replace(/\.json$/, ''); if (S.viet[id] && S.viet[id]._sha === f.sha) return; const g = await getJSON('bai-viet/' + f.name); if (g.obj){ g.obj._sha = g.sha; S.viet[id] = g.obj; } }));
   await loadBa();
   await Promise.all(bo.filter(f => /\.json$/.test(f.name)).map(async f => { const id = f.name.replace(/\.json$/, ''); if (S.quizzes[id] && S.quizzes[id]._sha === f.sha) return; const g = await getJSON('bai-on/' + f.name); if (g.obj){ g.obj._sha = g.sha; S.quizzes[id] = g.obj; } }));
   await Promise.all(cb.filter(f => /\.json$/.test(f.name)).map(async f => { const id = f.name.replace(/\.json$/, ''); if (S.grades[id] && S.grades[id]._sha === f.sha) return; const g = await getJSON('cham-bai/' + f.name); if (g.obj){ g.obj._sha = g.sha; S.grades[id] = g.obj; } }));
@@ -963,12 +968,17 @@ function ktState(t){
   if (r2) Object.entries(r2.res || {}).forEach(([k, v]) => { st[k] = {...(st[k] || {}), r2: v, fin: v}; });
   return {r1, r2, st, wrong1: r1 ? Object.keys(r1.res || {}).filter(k => r1.res[k].r === 'wrong') : []};
 }
+// Ba 28/12: Tieng Anh tu DIEN thay vi chon A–D. p.type 'fill': sec.ans[id] = [cac cach viet duoc chap nhan]. Bo qua hoa/thuong, dau cau, n't = not.
+const fillNorm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase().replace(/[\u2018\u2019\u02bc`´]/g, "'").replace(/\bcan't\b/g, 'can not').replace(/\bcannot\b/g, 'can not').replace(/n't\b/g, ' not').replace(/[^a-z0-9']+/g, ' ').trim();
+function lev(a, b){ let p = Array.from({length: b.length + 1}, (_, i) => i); for (let i = 1; i <= a.length; i++){ const c = [i]; for (let j = 1; j <= b.length; j++) c[j] = Math.min(p[j] + 1, c[j-1] + 1, p[j-1] + (a[i-1] === b[j-1] ? 0 : 1)); p = c; } return p[b.length]; }
+function fillGrade(v, ans){ const x = fillNorm(v), A = ans.map(fillNorm); if (A.includes(x)) return 'ok'; return A.some(a => a.length >= 4 && lev(x, a) <= (a.length >= 8 ? 2 : 1)) ? 'near' : 'wrong'; }
+const ktVal = (D, p) => { const v = D.a[p.id]; return p.type === 'fill' && (typeof v !== 'string' || !v.trim()) ? undefined : v; };   // nhap cu (so thu tu phuong an) cua cau nay da doi sang dien -> bo
 const ktReveal = r1 => !!(r1 && S.grades[r1.id] && S.grades[r1.id].reveal);
 function ktBtnHTML(t, day){
   const kt = ktOf(t); if (!kt) return '';
   const parts = ktParts(ktScope(t, kt)), K = ktState(t);
-  if (!K.r1){ const D = ktDraftPeek(t), n = D ? Object.keys(D.a).filter(k => parts.some(p => p.id === k)).length : 0;
-    return `<div class="ktbtn"><button class="btn ${n ? 'line' : 'hi'}" data-act="ktOpen" data-id="${esc(t.id)}" data-day="${day}">✔ Kiểm tra kết quả</button><span class="small muted">${n ? `đã chọn ${n}/${parts.length} ý · chưa nộp` : `${parts.length} ý · làm vào vở xong thì chọn kết quả`}</span></div>`; }
+  if (!K.r1){ const D = ktDraftPeek(t), n = D ? parts.filter(p => ktVal(D, p) !== undefined).length : 0, fill = parts.some(p => p.type === 'fill');
+    return `<div class="ktbtn"><button class="btn ${n ? 'line' : 'hi'}" data-act="ktOpen" data-id="${esc(t.id)}" data-day="${day}">✔ Kiểm tra kết quả</button><span class="small muted">${n ? `đã làm ${n}/${parts.length} ý · chưa nộp` : `${parts.length} ý · làm vào vở xong thì ${fill ? 'gõ' : 'chọn'} kết quả`}</span></div>`; }
   const fin = Object.values(K.st).map(x => x.fin.r), ok = fin.filter(r => r === 'ok').length, bad = fin.filter(r => r === 'wrong').length, wait = fin.filter(r => r === 'skip' || r === 'self').length;
   const redo = !K.r2 && K.wrong1.length;
   return `<div class="ktbtn"><button class="btn line" data-act="ktOpen" data-id="${esc(t.id)}" data-day="${day}">${redo ? '🔁 Làm lại ' + K.wrong1.length + ' ý sai' : '📊 Xem kết quả kiểm tra'}</button>
@@ -983,25 +993,27 @@ function viewCheck(){
   // che do: 'do1' (luot 1) | 'do2' (lam lai y sai) | 'res'
   const mode = !K.r1 ? 'do1' : (!K.r2 && K.wrong1.length && S.kRedo) ? 'do2' : 'res';
   const editable = p => mode === 'do1' || (mode === 'do2' && K.wrong1.includes(p.id));
-  const pick = p => D.a[p.id];
+  const pick = p => ktVal(D, p), hasFill = parts.some(p => p.type === 'fill');
   const nDone = parts.filter(p => (mode === 'do1' || editable(p)) && pick(p) !== undefined).length, nNeed = mode === 'do1' ? parts.length : K.wrong1.length;
-  const chip = v => !v ? '' : v.r === 'ok' ? '<span class="chip kc-ok">✓ Đúng</span>' : v.r === 'wrong' ? '<span class="chip kc-no">✗ Sai</span>' : '<span class="chip kc-wait">⏳ Chờ ba</span>';
+  const chip = v => !v ? '' : v.r === 'ok' ? '<span class="chip kc-ok">✓ Đúng</span>' : v.r === 'wrong' ? (v.near ? '<span class="chip kc-wait">✎ Gần đúng – xem lại chính tả / đuôi từ</span>' : '<span class="chip kc-no">✗ Sai</span>') : '<span class="chip kc-wait">⏳ Chờ ba</span>';
   const SELF = {ok: 'Em làm được', unsure: 'Chưa chắc', no: 'Em chưa làm được'};
   const partHTML = p => {
     const s = K.st[p.id], ed = editable(p), v = pick(p);
-    const status = mode === 'res' || (mode === 'do2' && !ed) ? `${chip(s && s.r1)}${s && s.r2 ? ' → lần 2 ' + chip(s.r2) : ''}` : (mode === 'do2' && ed ? '<span class="chip kc-no">Lần 1 sai – chọn lại</span>' : '');
+    const status = mode === 'res' || (mode === 'do2' && !ed) ? `${chip(s && s.r1)}${s && s.r2 ? ' → lần 2 ' + chip(s.r2) : ''}` : (mode === 'do2' && ed ? (s && s.r1 && s.r1.near ? '<span class="chip kc-wait">✎ Lần 1 gần đúng – xem lại chính tả / đuôi từ</span>' : `<span class="chip kc-no">Lần 1 sai – ${p.type === 'fill' ? 'gõ' : 'chọn'} lại</span>`) : '');
     let body = '';
     if (p.type === 'self'){
       body = `<div class="small kguide">💡 ${esc(p.guide)}</div>` + (ed ? `<div class="kopts">${Object.entries(SELF).map(([k, n]) => `<button class="opt sm" aria-pressed="${v === k}" data-act="ktPick" data-p="${esc(p.id)}" data-v="${k}">${n}</button>`).join('')}</div>`
         : s ? `<div class="small">Con chọn: <b>${esc(SELF[s.fin.v] || s.fin.v || '')}</b> – ba xem vở rồi nhận xét.</div>` : '');
+    } else if (ed && p.type === 'fill'){
+      body = `<div class="kfillrow"><input type="text" class="kfill" data-kfill="${esc(p.id)}" value="${esc(v && v !== 'skip' ? v : '')}" placeholder="Con gõ câu trả lời" aria-label="Trả lời ${esc(p.label || p.id)}" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"><button class="opt sm" aria-pressed="${v === 'skip'}" data-act="ktPick" data-p="${esc(p.id)}" data-v="skip">🙋 Em chưa làm được</button></div>`;
     } else if (ed){
       const o = ktOrder(D, p);
       body = `<div class="kopts${p.opts.some(x => x.length > 26) ? ' one' : ''}">${o.map(i => `<button class="opt" aria-pressed="${v === i}" data-act="ktPick" data-p="${esc(p.id)}" data-v="${i}"><span>${mathH(p.opts[i])}</span></button>`).join('')}<button class="opt skip" aria-pressed="${v === 'skip'}" data-act="ktPick" data-p="${esc(p.id)}" data-v="skip"><span>🙋 Em chưa làm được</span></button></div>`;
     } else if (s){
       const show = x => x.r === 'skip' ? 'Em chưa làm được' : (x.v || '');
-      body = `<div class="small">Con chọn: <b>${mathH(show(s.r1 || s.fin))}</b>${s.r2 ? ` · lần 2: <b>${mathH(show(s.r2))}</b>` : ''}</div>`;
+      body = `<div class="small">Con ${p.type === 'fill' ? 'viết' : 'chọn'}: <b>${mathH(show(s.r1 || s.fin))}</b>${s.r2 ? ` · lần 2: <b>${mathH(show(s.r2))}</b>` : ''}</div>`;
     }
-    const ans = sec && p.type === 'mcq' && sec.ans[p.id] !== undefined ? `<div class="model"><b>Đáp án ba cho xem:</b> ${mathH(p.opts[sec.ans[p.id]])}</div>` : '';
+    const ans = sec && p.type === 'fill' && sec.ans[p.id] ? `<div class="model"><b>Đáp án ba cho xem:</b> ${esc(sec.ans[p.id][0])}</div>` : sec && p.type === 'mcq' && sec.ans[p.id] !== undefined ? `<div class="model"><b>Đáp án ba cho xem:</b> ${mathH(p.opts[sec.ans[p.id]])}</div>` : '';
     return `<div class="kpart ${s && mode !== 'do1' ? 'k-' + s.fin.r : ''}"><div class="kq"><b>${esc(p.label)}</b> ${mathH(p.q)} ${status}</div>${body}${ans}</div>`;
   };
   const cards = items.map(it => `<div class="qcard"><div class="qlab"><b>${/^câu/i.test(it.ex) ? '' : 'Câu '}${esc(it.ex)}</b></div><div class="qp">${mathH(it.prompt)}</div>${it.parts.map(partHTML).join('')}</div>`).join('');
@@ -1009,16 +1021,16 @@ function viewCheck(){
   if (mode !== 'do1'){ const fin = Object.values(K.st).map(x => x.fin.r), ok = fin.filter(r => r === 'ok').length, bad = fin.filter(r => r === 'wrong').length, wait = fin.length - ok - bad;
     sum = `<div class="panel"><h2 style="margin:0">${bad ? '💪' : wait ? '👍' : '🌟'} ${ok}/${fin.length} ý đúng</h2>
       <p class="small" style="margin:6px 0 0">${bad ? `<b style="color:var(--no)">${bad} ý sai</b> · ` : ''}${wait ? `<b style="color:var(--mid)">${wait} ý chờ ba hỗ trợ</b> · ` : ''}Lần 1 nộp ${hm(K.r1.at)}${K.r2 ? ' · lần 2 nộp ' + hm(K.r2.at) : ''}</p>
-      ${!K.r2 && K.wrong1.length && mode === 'res' ? `<p class="small" style="margin:8px 0 0">Con xem lại vở các ý sai, tìm chỗ nhầm rồi chọn lại <b>1 lần</b>. Máy không cho xem đáp án.</p><div class="actions"><button class="btn" data-act="ktRedo">🔁 Làm lại ${K.wrong1.length} ý sai</button></div>` : ''}
+      ${!K.r2 && K.wrong1.length && mode === 'res' ? `<p class="small" style="margin:8px 0 0">Con xem lại vở các ý sai, tìm chỗ nhầm rồi làm lại <b>1 lần</b>. Máy không cho xem đáp án.</p><div class="actions"><button class="btn" data-act="ktRedo">🔁 Làm lại ${K.wrong1.length} ý sai</button></div>` : ''}
       ${K.r2 || !K.wrong1.length ? `<p class="small" style="margin:8px 0 0">${rev ? '👀 Ba đã mở đáp án – con đối chiếu từng ý bên dưới.' : bad || wait ? 'Các ý sai / chờ ba: tối ba xem vở cùng con. Đáp án chỉ hiện khi ba mở.' : 'Đúng hết rồi! 🎉'}</p>` : ''}</div>`; }
   const head = `<div class="panel quizhead" style="margin-top:20px;${sjStyle(kt.subject)}">
       <button class="btn line" data-tab="home" style="float:right">← Về Hôm nay</button>
       <div class="small" style="font-weight:700">${ic(kt.subject)} ${esc(kt.subject)} ${esc(kt.book)} · ✔ Kiểm tra kết quả</div>
       <h2>${esc(kt.title)}</h2>
-      <p class="small" style="margin:6px 0 0">${mode === 'do1' ? 'Con làm bài vào vở trước, xong ý nào thì chọn kết quả ý đó. Không giới hạn thời gian. Chọn xong hết bấm <b>Nộp bài</b> để biết ý nào đúng, ý nào sai.' : mode === 'do2' ? 'Lần 2: chỉ chọn lại các ý sai. Sau lần này máy không cho làm lại nữa.' : ''}</p>
-      ${mode !== 'res' ? `<div class="bar" style="margin-top:10px;background:rgba(255,255,255,.7)"><i style="width:${pct(nDone, nNeed)}%"></i></div><div class="small" style="margin-top:4px">Đã chọn ${nDone}/${nNeed} ý</div>` : ''}
+      <p class="small" style="margin:6px 0 0">${mode === 'do1' ? `Con làm bài vào vở trước, xong ý nào thì ${hasFill ? 'gõ' : 'chọn'} kết quả ý đó. ${hasFill ? '<b>Tự nhớ rồi gõ</b>, chưa nhớ thì xem lại sách rồi gấp sách và gõ. ' : ''}Không giới hạn thời gian. Xong hết bấm <b>Nộp bài</b> để biết ý nào đúng, ý nào sai.` : mode === 'do2' ? 'Lần 2: chỉ làm lại các ý sai. Sau lần này máy không cho làm lại nữa.' : ''}</p>
+      ${mode !== 'res' ? `<div class="bar" style="margin-top:10px;background:rgba(255,255,255,.7)"><i style="width:${pct(nDone, nNeed)}%"></i></div><div class="small" style="margin-top:4px">Đã làm ${nDone}/${nNeed} ý</div>` : ''}
     </div>`;
-  const bar = mode === 'res' ? '' : `<div class="panel submitbar">${S.kConfirm ? `<p class="err" style="margin-top:0">Còn ${nNeed - nDone} ý chưa chọn – các ý đó sẽ tính là "chưa làm được". Con nộp luôn?</p><div class="actions"><button class="btn line" data-act="ktBack">Làm tiếp</button><button class="btn" data-act="ktSubmit" data-force="1">📤 Vẫn nộp</button></div>`
+  const bar = mode === 'res' ? '' : `<div class="panel submitbar">${S.kConfirm ? `<p class="err" style="margin-top:0">Còn ${nNeed - nDone} ý chưa làm – các ý đó sẽ tính là "chưa làm được". Con nộp luôn?</p><div class="actions"><button class="btn line" data-act="ktBack">Làm tiếp</button><button class="btn" data-act="ktSubmit" data-force="1">📤 Vẫn nộp</button></div>`
     : `<div class="actions" style="margin-top:0;align-items:center"><button class="btn" data-act="ktSubmit">📤 ${mode === 'do2' ? 'Nộp lần 2' : 'Nộp bài'}</button><span class="small muted">Bài được lưu tạm trên máy, tắt máy vẫn còn.</span></div>`}</div>`;
   return head + (mode === 'res' ? sum : '') + cards + bar + (mode === 'res' ? '' : '');
 }
@@ -1026,13 +1038,14 @@ function ktSubmit(force){
   const t = ktTask(), kt = t && ktOf(t); if (!kt) return;
   const items = ktScope(t, kt), parts = ktParts(items), K = ktState(t), D = ktDraft(t);
   const attempt = K.r1 ? 2 : 1, todo = attempt === 1 ? parts : parts.filter(p => K.wrong1.includes(p.id));
-  const left = todo.filter(p => D.a[p.id] === undefined).length;
+  const left = todo.filter(p => ktVal(D, p) === undefined).length;
   if (left && !force){ S.kConfirm = true; render(); return; }
   S.kConfirm = false;
   const sec = unhide(kt.sec), res = {};
-  todo.forEach(p => { const v = D.a[p.id];
+  todo.forEach(p => { const v = ktVal(D, p);
     if (p.type === 'self'){ res[p.id] = {r: 'self', v: v || 'no'}; return; }
     if (v === undefined || v === 'skip'){ res[p.id] = {r: 'skip'}; return; }
+    if (p.type === 'fill'){ const g = fillGrade(v, sec.ans[p.id]), t = v.trim(); res[p.id] = g === 'ok' ? {r: 'ok', v: t} : {r: 'wrong', v: t, ...(g === 'near' ? {near: true, err: 'Gần đúng – sai chính tả / đuôi từ'} : {err: (sec.err || {})[p.id] || ''}), right: sec.ans[p.id][0]}; return; }
     const ok = +v === sec.ans[p.id];
     res[p.id] = ok ? {r: 'ok', v: p.opts[v]} : {r: 'wrong', v: p.opts[v], err: (sec.err[p.id] || {})[v] || '', right: p.opts[sec.ans[p.id]]}; });
   const vals = Object.values(res), got = vals.filter(x => x.r === 'ok').length;
@@ -1047,6 +1060,92 @@ function ktSubmit(force){
   if (all.every(x => x.r === 'ok')) celebrate();
 }
 
+
+
+/* ============ BAI VIET VAO TAP -> CHUP ANH -> CLAUDE CHAM -> BA DUYET (ba 28/12) ============
+   bai-viet/<id>.json (= keyId cua task): de bai, khung goi y, muc tu xem lai, tieu chi cham.
+   Con chup anh -> app thu nho (JPEG < 700 KB) -> bai-viet-anh/<ngay>/<idSuKien>-<n>.jpg -> su kien type 'viet' {vietId, round, files}.
+   Nhan xet: cham-bai/<idSuKien>.json {type:'viet', draft, levels, good, fix[], ask, retake}. draft: true = Claude cham nhap, CHUA hien cho con; ba duyet -> draft: false. */
+const VMAX = 4, VLV = {dat: ['✓ Đạt', 'kc-ok'], gan: ['◐ Gần đạt', 'kc-wait'], chua: ['✗ Chưa đạt', 'kc-no']};
+const vietOf = t => (t && t.snap && t.snap.keyId && S.viet[t.snap.keyId]) || null;
+const vietRuns = (t, v) => allEvents().filter(e => e.type === 'viet' && e.vietId === v.id && isOfTask(e, t));
+const vietG = e => { const g = e && S.grades[e.id]; return g && !g.draft ? g : null; };
+function vietBtnHTML(t, day){
+  const v = vietOf(t); if (!v) return '';
+  const rs = vietRuns(t, v), last = rs[rs.length - 1], g = vietG(last);
+  const st = !last ? 'viết vào tập xong thì chụp ảnh gửi' : g ? (g.retake ? 'ảnh chưa rõ – con chụp lại nhé' : last.round >= 2 ? 'đã có nhận xét bản sửa' : 'đã có nhận xét – xem rồi sửa 1 lần') : `đã gửi lúc ${hm(last.at)} · chờ nhận xét`;
+  return `<div class="ktbtn"><button class="btn ${!last || (g && !(last.round >= 2 && !g.retake)) ? 'hi' : 'line'}" data-act="vOpen" data-id="${esc(t.id)}" data-day="${day}">${!last ? '✍️ Xem đề & gửi bài viết' : g ? '💡 Xem nhận xét' : '✍️ Xem bài đã gửi'}</button><span class="small muted">${st}</span></div>`;
+}
+function vietTask(){ const o = S.vOpen; if (!o) return null; return findTask(planTasks(S.plans[o.day]), o.id); }
+function vietGradeHTML(v, e){
+  const g = vietG(e); if (!g) return `<div class="panel"><b>⏳ Bài ${e.round >= 2 ? 'sửa' : 'viết'} đã gửi lúc ${hm(e.at)}</b> (${(e.files || []).length} ảnh)<p class="small muted" style="margin:6px 0 0">Ba xem xong thì nhận xét sẽ hiện ở đây.</p></div>`;
+  if (g.retake) return `<div class="panel"><h2 style="margin:0">📷 Con chụp lại giúp ba nhé</h2><p style="margin:6px 0 0">${esc(g.comment || 'Ảnh chưa đọc được rõ. Chụp thẳng, đủ sáng, mỗi trang 1 ảnh.')}</p></div>`;
+  const fix = (g.fix || []).filter(Boolean);
+  return `<div class="panel"><h2 style="margin:0">💡 Nhận xét ${e.round >= 2 ? 'bản sửa' : 'bài viết'}</h2>
+    <div class="vlv">${(v.criteria || []).filter(c => (g.levels || {})[c.k]).map(c => { const L = VLV[g.levels[c.k]] || VLV.gan; return `<span class="chip ${L[1]}">${esc(c.n)}: ${L[0]}</span>`; }).join('')}</div>
+    ${g.good ? `<div class="model"><b>👍 Điểm tốt:</b> ${esc(g.good)}</div>` : ''}
+    ${fix.length ? `<div class="mis" style="margin-top:8px"><b>✏️ Con sửa ${fix.length} chỗ:</b><ol style="margin:4px 0 0;padding-left:20px">${fix.map(x => `<li>${esc(x)}</li>`).join('')}</ol></div>` : ''}
+    ${g.ask ? `<div class="yours"><b>🤔 Con nghĩ thêm:</b> ${esc(g.ask)}</div>` : ''}
+    ${g.comment ? `<div class="yours"><b>💬 Ba nhắn:</b> ${esc(g.comment)}</div>` : ''}</div>`;
+}
+function viewViet(){
+  const t = vietTask(), v = vietOf(t);
+  if (!v) return `<div class="panel" style="margin-top:20px"><p>Không tìm thấy đề bài viết.</p><button class="btn" data-tab="home">Về Hôm nay</button></div>`;
+  const rs = vietRuns(t, v), last = rs[rs.length - 1], g = vietG(last), pics = S.vPics;
+  const canSend = !last || !!(g && (g.retake || last.round < 2)), round = !last ? 1 : g && g.retake ? last.round : last.round + 1;
+  const list = (h, xs) => (xs || []).length ? `<h3 style="font-size:17px;margin:12px 0 4px">${h}</h3><ul style="margin:0;padding-left:20px">${xs.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '';
+  const say = (v.say || []).length && !last ? `<div class="kguide" style="margin-top:12px"><b>🗣️ Bước 1 – Nói trước cho ba nghe (1–2 phút):</b> ${v.say.map(esc).join(' ')}</div>` : '';
+  const send = !canSend ? '' : `<div class="panel"><h2 style="margin:0">📷 ${g && g.retake ? 'Chụp lại bài' : round >= 2 ? 'Gửi bản sửa' : 'Gửi bài viết'}</h2>
+    <p class="small" style="margin:6px 0 10px">${round >= 2 && !(g && g.retake) ? 'Con chỉ viết lại những câu cần sửa vào tập (không chép lại cả bài), rồi chụp ảnh. ' : ''}Chụp thẳng, đủ sáng, mỗi trang 1 ảnh, chỉ chụp trang bài làm (tối đa ${VMAX} ảnh).</p>
+    ${pics.length ? `<div class="vpics">${pics.map((p, i) => `<figure><img src="${p.url}" alt="Ảnh trang ${i + 1}"><figcaption>Trang ${i + 1}${S.vBusy ? '' : ` <button class="btn line" style="padding:2px 10px;font-size:12px" data-act="vDel" data-i="${i}">Bỏ ảnh</button>`}</figcaption></figure>`).join('')}</div>` : ''}
+    ${S.vErr ? `<p class="err" role="alert">${esc(S.vErr)}</p>` : ''}
+    <div class="actions">${pics.length < VMAX && !S.vBusy ? `<label class="btn ${pics.length ? 'line' : 'hi'} vpick">📷 ${pics.length ? 'Thêm trang' : 'Chụp / chọn ảnh'}<input type="file" accept="image/*" multiple data-vfile></label>` : ''}
+      ${pics.length ? `<button class="btn" data-act="vSend" ${S.vBusy ? 'disabled' : ''}>${S.vBusy ? '⏳ ' + esc(S.vBusy) : `📤 Gửi ${pics.length} ảnh cho ba`}</button>` : ''}</div></div>`;
+  return `<div class="panel quizhead" style="margin-top:20px;${sjStyle(v.subject)}"><button class="btn line" data-tab="home" style="float:right">← Về Hôm nay</button>
+      <div class="small" style="font-weight:700">${ic(v.subject)} ${esc(v.subject)} · ✍️ Viết vào tập</div><h2>${esc(v.title)}</h2><p class="small" style="margin:6px 0 0">${esc([v.length, v.min ? '~' + v.min + ' phút' : '', v.pages].filter(Boolean).join(' · '))}</p></div>
+    ${[...rs].reverse().map(e => vietGradeHTML(v, e)).join('')}
+    <div class="panel"><h2 style="margin:0">Đề bài</h2><p style="font-size:17px;white-space:pre-wrap;margin:8px 0 0">${esc(v.prompt)}</p>${say}
+      ${list(last ? 'Khung gợi ý' : '✍️ Bước 2 – Viết theo khung này', v.frame)}${list('✔ Đọc lại trước khi chụp', v.check)}</div>${send}`;
+}
+// Thu nho anh: canh dai toi da 1800 px, JPEG giam dan den < 700 KB (GitHub contents API tra noi dung file <= 1 MB)
+async function vietShrink(file){
+  const url = URL.createObjectURL(file);
+  try{
+    const im = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('Không mở được ảnh này')); i.src = url; });
+    let side = 1800, q = .82, out = '';
+    for (let k = 0; k < 8; k++){
+      const r = Math.min(1, side / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(im.naturalWidth * r)); c.height = Math.max(1, Math.round(im.naturalHeight * r));
+      const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height);
+      out = c.toDataURL('image/jpeg', q); if (out.length * .75 < 700000) break;
+      if (q > .6) q -= .1; else side = Math.round(side * .8);
+    }
+    return out;
+  } finally { URL.revokeObjectURL(url); }
+}
+async function vietAdd(files){
+  S.vErr = ''; const left = VMAX - S.vPics.length;
+  if (files.length > left) S.vErr = `Mỗi lần gửi tối đa ${VMAX} ảnh – app chỉ lấy thêm ${left} ảnh đầu.`;
+  for (const f of files.slice(0, left)){ try{ S.vPics.push({url: await vietShrink(f)}); }catch(e){ S.vErr = 'Không mở được ảnh "' + f.name + '" – con chụp lại hoặc chọn ảnh khác.'; } }
+  render();
+}
+async function vietSend(){
+  const t = vietTask(), v = vietOf(t); if (!v || !S.vPics.length || S.vBusy) return;
+  const rs = vietRuns(t, v), last = rs[rs.length - 1], g = vietG(last), pics = S.vPics, day = today(), planDay = S.vOpen.day;
+  const round = !last ? 1 : g && g.retake ? last.round : last.round + 1, evId = S.vEv = S.vEv || rid();
+  S.vErr = ''; const files = [];
+  try{
+    for (let i = 0; i < pics.length; i++){
+      if (!pics[i].path){ S.vBusy = `Đang gửi ảnh ${i + 1}/${pics.length}…`; render();
+        const path = `bai-viet-anh/${day}/${evId}-${rid()}.jpg`;
+        await api(path, {method: 'PUT', body: {message: 'App con: anh bai viet ' + day, content: pics[i].url.split(',')[1]}}); pics[i].path = path; }
+      files.push(pics[i].path); }
+  }catch(e){ S.vBusy = ''; S.vErr = 'Chưa gửi được ảnh (kiểm tra mạng). Ảnh vẫn còn ở đây – con bấm Gửi lại nhé, đừng đóng trang.'; render(); return; }
+  S.vBusy = ''; S.vPics = []; S.vEv = '';
+  addEvent({id: evId, type: 'viet', vietId: v.id, taskId: t.id, planDay, subject: v.subject, title: v.title, text: t.text, round, files});
+  if (markOf(t, allEvents()).mark !== 'ok') addEvent({type: 'mark', taskId: t.id, mark: 'ok', planDay, subject: t.subject, text: t.text, snap: t.snap, auto: 'viet'});
+  toast('Đã gửi bài viết cho ba 🎉'); window.scrollTo(0, 0);
+}
 
 /* ============ NHAN BA (ba 30/10): tin cua con = su kien 'note'; tin cua ba doc tu ba-ghi/YYYY-MM-DD.json ============ */
 async function loadBa(){
@@ -1113,12 +1212,12 @@ function renderNow(){
   const app = document.getElementById('app');
   if (!S.cfg.token){ app.innerHTML = viewSetup(); return; }
   const evs = allEvents(), name = S.cfg.name || 'Hạ An';
-  const views = {home: viewHome, know: viewKnow, add: viewAdd, tkb: viewTkb, award: viewAward, log: viewLog, quiz: viewQuiz, check: viewCheck, ontap: viewOntap};
+  const views = {home: viewHome, know: viewKnow, add: viewAdd, tkb: viewTkb, award: viewAward, log: viewLog, quiz: viewQuiz, check: viewCheck, viet: viewViet, ontap: viewOntap};
   const syncTxt = S.queue.length ? (S.syncState === 'err' ? `<span class="dot err"></span>Chưa gửi được ${S.queue.length} thao tác – app sẽ tự gửi lại` : '<span class="dot wait"></span>Đang gửi cho ba…') : `<span class="dot"></span>Đã đồng bộ ${S.lastSync || ''}`;
   app.innerHTML = `<div class="shell">
     <aside class="side">
       <div class="brand">${OWL(44)}<b>Góc học tập<br>6A14</b></div>
-      <nav class="nav" aria-label="Mục">${NAV.map(([k, i, n]) => `<button data-tab="${k}" aria-current="${S.tab === k || (S.tab === 'quiz' && S.qOpen && S.qOpen.ontap ? k === 'ontap' : (S.tab === 'quiz' || S.tab === 'check') && k === 'home') ? 'page' : 'false'}"><span class="ic">${i}</span>${n}</button>`).join('')}</nav>
+      <nav class="nav" aria-label="Mục">${NAV.map(([k, i, n]) => `<button data-tab="${k}" aria-current="${S.tab === k || (S.tab === 'quiz' && S.qOpen && S.qOpen.ontap ? k === 'ontap' : (S.tab === 'quiz' || S.tab === 'check' || S.tab === 'viet') && k === 'home') ? 'page' : 'false'}"><span class="ic">${i}</span>${n}</button>`).join('')}</nav>
       <div class="owlbox">Tự làm trước, đánh dấu chỗ khó, rồi mới hỏi ba nhé!</div>
     </aside>
     <main class="main">
@@ -1222,7 +1321,7 @@ function taskHTML(t, g, evs, day){
   const who = m.mark ? (m.by === 'ba' ? 'Ba đã xem và đổi dấu' : m.at ? (autoM && autoM.auto === 'quiz' && autoM.at === m.at ? 'Máy chấm và đánh dấu lúc ' : 'Con đánh dấu lúc ') + hm(m.at) + (m.pending ? ' · chờ gửi' : '') : '') : '';
   return `<div class="task ${m.mark ? 'm-' + m.mark : ''}">
     <div class="txt"><span class="src">${esc(t.src)}</span><span class="body">${esc(t.text)}</span>${t.tag ? `<span class="debt">${esc(t.tag)}</span>` : ''}${t.fromKid ? ' <span class="src">con nhập</span>' : ''}${todo(t) ? `<div class="when" style="color:var(--ink)">📌 ${esc(todo(t))}</div>` : ''}
-      ${who ? `<div class="when">${esc(who)}</div>` : ''}${quizBtnHTML(t, day)}${ktBtnHTML(t, day)}</div>
+      ${who ? `<div class="when">${esc(who)}</div>` : ''}${quizBtnHTML(t, day)}${ktBtnHTML(t, day)}${vietBtnHTML(t, day)}</div>
     <div class="stamps" role="group" aria-label="Đánh dấu">${Object.entries(MARKS).map(([k, v]) => `<button class="stamp ${v.c}" title="${v.n}" aria-label="${v.n}" aria-pressed="${m.mark === k}" data-act="mark" data-id="${esc(t.id)}" data-day="${day}" data-v="${k}">${MARK_SVG[k]}</button>`).join('')}</div>
   </div>`;
 }
@@ -1412,6 +1511,7 @@ function viewLog(evs){
     : e.type === 'read' ? `📖 Đọc xong kiến thức – ${esc(e.text || '')}`
     : e.type === 'check' ? `✔ Kiểm tra kết quả <b>${esc(e.subject)}</b> ${esc(e.book || '')} – ${esc(e.title || '')}: ${e.got}/${e.max} ý đúng (lần ${e.attempt})`
     : e.type === 'quiz' ? `📤 Nộp bài ôn <b>${esc(e.subject)}</b>: ${e.got}/${e.max} ý đúng${e.textN ? ' · ' + e.textN + ' câu tự luận' : ''} (lần ${e.attempt})`
+    : e.type === 'viet' ? `✍️ Gửi ${e.round >= 2 ? 'bản sửa' : 'bài viết'} <b>${esc(e.subject)}</b> – ${esc(e.title || '')} (${(e.files || []).length} ảnh)`
     : e.type === 'ontap' ? `📚 Ôn tập HK-I <b>${esc(e.subject)}</b> – tự kiểm tra tổng hợp: ${e.got}/${e.max} ý đúng (lần ${e.attempt})`
     : e.type === 'redeem' ? `🎁 Xin đổi thưởng: <b>${esc(e.name || '')}</b> (🏅 ${esc(e.cost)})` : e.type === 'redeemCancel' ? '↩️ Huỷ phiếu đổi thưởng'
     : e.type === 'start' ? '▶️ Bắt đầu học' : e.type === 'finish' ? '🏁 Báo ba: con xong buổi chiều' : e.type === 'note' ? `💬 Nhắn ba: ${esc(e.text)}` : esc(e.type);
@@ -1428,8 +1528,10 @@ app.addEventListener('input', e => {
   if (d.nt) S.nt[d.nt] = e.target.value;
   if (e.target.id === 'noteTxt') S.note = e.target.value;
   if (e.target.id === 'chatTxt') S.chatDraft = e.target.value;
+  if (d.kfill){ const t = ktTask(); if (t){ const D = ktDraft(t), v = e.target.value; if (v.trim()) D.a[d.kfill] = v; else delete D.a[d.kfill]; ktSave(t); const b = e.target.parentNode.querySelector('.opt'); if (b) b.setAttribute('aria-pressed', 'false'); } }
   if (d.qtext && S.qOpen){ const D = quizDraft(S.qOpen.id); D.a[d.qtext] = e.target.value; saveDraft(S.qOpen.id); e.target.closest('.qcard').classList.toggle('ans', !!e.target.value.trim()); }
 });
+app.addEventListener('change', e => { if (e.target.dataset.vfile !== undefined && e.target.files.length) vietAdd([...e.target.files]); });
 app.addEventListener('click', async e => {
   const el = e.target.closest('[data-tab],[data-act]'); if (!el) return;
   const d = el.dataset;
@@ -1455,6 +1557,9 @@ app.addEventListener('click', async e => {
     case 'qSubmit': submitQuiz(!!d.force); break;
     case 'ktOpen': S.kOpen = {id: d.id, day: d.day}; S.kConfirm = false; S.kRedo = false; S.tab = 'check'; render(); window.scrollTo(0, 0); break;
     case 'ktPick': { const t = ktTask(); if (!t) return; const D = ktDraft(t); const v = /^\d+$/.test(d.v) ? +d.v : d.v; if (D.a[d.p] === v) delete D.a[d.p]; else D.a[d.p] = v; ktSave(t); S.kConfirm = false; render(); break; }
+    case 'vOpen': if (S.vBusy) return; if (!S.vOpen || S.vOpen.id !== d.id){ S.vPics = []; S.vEv = ''; } S.vOpen = {id: d.id, day: d.day}; S.vErr = ''; S.tab = 'viet'; render(); window.scrollTo(0, 0); break;
+    case 'vDel': S.vPics.splice(+d.i, 1); render(); break;
+    case 'vSend': await vietSend(); break;
     case 'ktSubmit': ktSubmit(!!d.force); break;
     case 'ktBack': S.kConfirm = false; render(); break;
     case 'ktRedo': { const t = ktTask(); if (!t) return; const K = ktState(t), D = ktDraft(t); K.wrong1.forEach(id => delete D.a[id]); D.start = Date.now(); ktSave(t); S.kRedo = true; render(); window.scrollTo(0, 0); break; }
