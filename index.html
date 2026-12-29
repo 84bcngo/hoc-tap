@@ -953,6 +953,8 @@ function ktScope(t, kt){
   if (kt.subject === 'LS&ĐL' || kt.subject === 'HĐTN' || ((kt.subject === 'GDCD' || kt.subject === 'Công nghệ' || kt.subject === 'Âm nhạc') && kt.book === 'SBT')){   // Ba 25/11: LS&DL ghi "câu 1, 2, TL1, TL3" (bo phan "(chưa làm từ … 27/10)")
     const t2 = tail.split('(')[0].replace(/\bTL\s?(\d+)/g, (m, a) => { want.add('TL' + a); return ' '; });
     t2.replace(/(^|[^\w.])(\d{1,2})(?![\w.])/g, (m, pre, a) => { want.add(a); return m; }); }
+  if (!want.size && kt.subject === 'Toán' && kt.items.every(it => /^\d{1,2}$/.test(it.ex))){   // On tap cuoi nam (SGK + SBT): "câu 1, 2, 5–7" danh so tron
+    const k = txt.search(/câu\s*\d/i); if (k >= 0) txt.slice(k).split('(')[0].replace(/(^|[^\w.])(\d{1,2})(?:\s*[–-]\s*(\d{1,2}))?(?![\w.]*\d)/g, (m, pre, x, y) => { for (let q = +x; q <= +(y || x); q++) want.add(String(q)); return m; }); }
   tail.replace(/(BT\s?\d+|Viết \d|Nói \d)/g, (m, a) => { want.add(a.replace(/^BT\s/, 'BT')); return m; });   // Van SBT: BT1, Viết 1   // Tieng Anh SBT: cau A3, C1, …
   if (!want.size && kt.items.some(it => it.page)){   // "on SGK tr.30" -> chi cac phan tu trang 30 tro ve truoc
     const pg = Math.max(0, ...[...txt.matchAll(/tr\.\s*(\d+)(?:\s*[–-]\s*(\d+))?/g)].map(m => +(m[2] || m[1])));
