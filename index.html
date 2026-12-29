@@ -1129,7 +1129,7 @@ function vietGradeHTML(v, e){
 }
 // ba 28/12: 'Bước 0: … Bước 1: …' to dam; qs = cau hoi in trong SGK hien san (h = khung trinh bay cua tung cau, bot dan ve sau)
 const stepsH = s => `<p style="font-size:17px;line-height:1.6;white-space:pre-wrap;margin:8px 0 0">${esc(s).replace(/^(Bước \d+:)/gm, '<b>$1</b>')}</p>`;
-const qsH = v => (v.qs || []).length ? `<div class="kguide" style="margin-top:12px"><b>❓ ${v.qs.length} câu hỏi trong sách</b>${v.qs.map((q, i) => `<div style="margin-top:10px;font-size:17px"><b>Câu ${i + 1}.</b> ${esc(q.q)}${q.h ? `<div class="small muted" style="margin-top:2px">✏️ Trình bày: ${esc(q.h)}</div>` : ''}</div>`).join('')}${v.qsNote ? `<div class="small muted" style="margin-top:10px">${esc(v.qsNote)}</div>` : ''}</div>` : '';
+const qsH = v => (v.qs || []).length ? `<div class="kguide" style="margin-top:12px"><b>❓ ${v.qs.length} câu hỏi trong sách</b>${v.qs.map((q, i) => `<div style="margin-top:10px;font-size:17px"><b>Câu ${q.n || i + 1}.</b> <span style="white-space:pre-line">${esc(q.q)}</span>${q.h ? `<div class="small muted" style="margin-top:2px">✏️ Trình bày: ${esc(q.h)}</div>` : ''}</div>`).join('')}${v.qsNote ? `<div class="small muted" style="margin-top:10px">${esc(v.qsNote)}</div>` : ''}</div>` : '';
 function viewViet(){
   const t = vietTask(), v = vietOf(t);
   if (!v) return `<div class="panel" style="margin-top:20px"><p>Không tìm thấy nhiệm vụ này.</p><button class="btn" data-tab="home">Về Hôm nay</button></div>`;

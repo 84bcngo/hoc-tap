@@ -3006,10 +3006,13 @@ function soanVan(day){
   const n = tkbOf(due)[dow(due)].filter(p => p.s === 'Văn').length; if (!n) return [];
   const no = x => parseInt(x, 10) || 0, last = S.progress.filter(p => p.subject === 'Văn' && p.date <= day && p.lesson && no(p.lesson)).sort((a, b) => String(b.date).localeCompare(String(a.date)))[0]; if (!last) return [];
   const pg = Math.max(0, ...S.progress.filter(p => p.subject === 'Văn' && p.date <= day && String(p.lesson) === String(last.lesson)).flatMap(p => (String(p.pages || '').match(/\d+/g) || []).map(Number)));
+  // Ba 29/12 (tap 2): muc co soan.part -> so theo thu tu muc con da nhap (nhu Tieng Anh); sang bai ke tiep chi khi lop da toi phan Noi / On cua bai dang hoc
+  const P = vanParts(), ix = x => P.findIndex(q => q.no === x), at = Math.max(-1, ...S.progress.filter(p => p.subject === 'Văn' && p.date <= day && String(p.lesson) === String(last.lesson)).map(p => { const x = vanPartOf(p.lesson, p); return x ? ix(x.no) : -1; }));
+  const gate = ix('Bài ' + last.lesson + ' / Nói');
   let left = n; const out = [];
   soanKeys('Văn').forEach(([id, k]) => { const s = k.soan;
     if (S.tasks.some(t => t.keyId === id && t.due === due && t.status !== 'dropped')){ left -= s.tiet || 1; return; }   // da giao cho dung buoi nay
-    if (left <= 0 || no(s.lesson) < no(last.lesson) || (String(s.lesson) === String(last.lesson) && s.from <= pg)) return;   // lop da hoc phan nay
+    if (left <= 0 || no(s.lesson) < no(last.lesson) || (no(s.lesson) > no(last.lesson) && at < gate) || (String(s.lesson) === String(last.lesson) && (s.part ? ix(s.part) <= at : s.from <= pg))) return;   // lop da hoc phan nay
     left -= s.tiet || 1; if (S.tasks.some(t => t.keyId === id)) return;   // da giao / da soan (lop chua hoc toi) -> tinh vao so tiet, khong giao lai
     out.push({id: 'v:Văn:' + due + ':' + id, virtual: true, subject: 'Văn', source: 'B', content: k.soan.content, due, assigned: day, planDay: day, expire: true, prio: 'P2', status: 'todo', lessonNo: '', keyId: id, noQuiz: true, min: k.soan.min, note: ''}); });
   return out;
