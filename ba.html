@@ -1052,6 +1052,7 @@ const pastDue = (t, day) => !!t.due && (t.source==='W' ? t.due < day : t.due <= 
 const isDebt = (t, day) => isOpen(t) && pastDue(t, day);
 const PR = {P1:1,P2:2,P3:3};
 // Thu tu giao bai trong cung muc uu tien: SGK -> Vo -> Web -> SBT -> On/hoc thuoc
+const srcName = t => t.subject === 'Toán' && t.source === 'G' ? 'SGK → Vở bài học' : t.subject === 'Toán' && t.source === 'S' ? 'SBT → Vở bài tập' : SRC[t.source];
 const SRC_ORDER = {G:0, V:1, W:2, S:3, P:3.5, H:4};
 const srcRank = t => SRC_ORDER[t.source] ?? 1;
 const byPrio = day => (a,b) => (PR[prioOf(a,day)]-PR[prioOf(b,day)]) || (srcRank(a)-srcRank(b)) || String(a.due||'9').localeCompare(String(b.due||'9'));
@@ -1106,7 +1107,7 @@ function taskHTML(t, day, opts={}){
   const vbtn = t.virtual ? `<div class="row small"><span class="muted">Bài tự động theo TKB, không nằm trong tab Bài tập.</span><button class="btn ghost" style="padding:4px 10px;font-size:12.5px" data-act="noSBT" data-id="${t.id}">✕ Bỏ bài này (cô không giao)</button></div>` : '';
   if (opts.noHead) return `<div class="tbody2">${st}${cause}${vbtn}</div>`;
   return `<div class="task ${p} ${t.status==='done'?'done':''}">
-    <div class="tmain">${debt?'<span class="chip debt">NỢ</span>':''}<span class="chip ${p}">${p}</span>${isExam(t)?'<span class="chip debt" style="background:var(--accent);color:var(--accent-ink)">ÔN KT</span>':''}${t.virtual?'<span class="chip" style="border:1px dashed var(--muted);color:var(--muted)">TỰ ĐỘNG</span>':''}<span class="subj">${esc(t.subject)}</span><span class="src">${SRC[t.source]||'Vở'}</span><span class="due">${t.backlog ? (t.planDay ? 'giao '+fmt(t.planDay) : 'chưa xếp ngày') : 'nộp '+fmt(t.due)}</span>
+    <div class="tmain">${debt?'<span class="chip debt">NỢ</span>':''}<span class="chip ${p}">${p}</span>${isExam(t)?'<span class="chip debt" style="background:var(--accent);color:var(--accent-ink)">ÔN KT</span>':''}${t.virtual?'<span class="chip" style="border:1px dashed var(--muted);color:var(--muted)">TỰ ĐỘNG</span>':''}<span class="subj">${esc(t.subject)}</span><span class="src">${srcName(t)||'Vở'}</span><span class="due">${t.backlog ? (t.planDay ? 'giao '+fmt(t.planDay) : 'chưa xếp ngày') : 'nộp '+fmt(t.due)}</span>
     <span class="txt">${esc(t.content)}${t.note?` <span class="muted small">· ${esc(t.note)}</span>`:''}</span></div>${st}${cause}${vbtn}</div>`;
 }
 
@@ -1153,7 +1154,7 @@ function moveCardHTML(day){
     <div class="row" style="align-items:center"><h2 style="margin:0">📅 Dời bài sang chiều khác</h2><button class="btn ghost" style="padding:4px 12px;font-size:13px;margin-left:auto" data-act="moveClose">▲ Thu gọn</button></div>
     <p class="small muted">Dời cả một môn (bài tập + học thuộc của môn đó) sang chiều khác. Ngày đề xuất là chiều nhẹ nhất trong 3 chiều tới (số phút là khối lượng chiều đó đang có); bài chưa tới hạn chỉ dời được tới chiều hôm trước hạn nộp. Môn đang ôn kiểm tra không dời. Dời xong, tin nhắn hôm nay tự bỏ môn đó và hiện vào tin nhắn chiều đã chọn.</p>
     ${rows.length ? rows.map(row).join('') : '<p class="small muted">Chiều nay không còn môn nào dời được.</p>'}
-    ${done.length || mv.length ? `<h3 style="margin-top:12px">Đã dời</h3>${done.map(t => `<div class="row small" style="align-items:center"><span>${esc(subjLabel(t.subject, t.lessonNo||''))} [${SRC[t.source]||'Vở'}] ${esc(clip(String(t.content||'').replace(/^(Lịch sử|Địa lí)\s*–\s*/, ''), 60))} → <b>${fmt(t.planDay)}</b></span><button class="btn ghost" style="padding:2px 10px;font-size:12.5px" data-act="unmoveTask" data-id="${t.id}">↩ Hoàn tác</button></div>`).join('')}${mv.map(([k, v]) => `<div class="row small" style="align-items:center"><span>${esc(lab(k))} → <b>${fmt(v)}</b></span><button class="btn ghost" style="padding:2px 10px;font-size:12.5px" data-act="unmoveMem" data-k="${esc(k)}">↩ Hoàn tác</button></div>`).join('')}` : ''}
+    ${done.length || mv.length ? `<h3 style="margin-top:12px">Đã dời</h3>${done.map(t => `<div class="row small" style="align-items:center"><span>${esc(subjLabel(t.subject, t.lessonNo||''))} [${srcName(t)||'Vở'}] ${esc(clip(String(t.content||'').replace(/^(Lịch sử|Địa lí)\s*–\s*/, ''), 60))} → <b>${fmt(t.planDay)}</b></span><button class="btn ghost" style="padding:2px 10px;font-size:12.5px" data-act="unmoveTask" data-id="${t.id}">↩ Hoàn tác</button></div>`).join('')}${mv.map(([k, v]) => `<div class="row small" style="align-items:center"><span>${esc(lab(k))} → <b>${fmt(v)}</b></span><button class="btn ghost" style="padding:2px 10px;font-size:12.5px" data-act="unmoveMem" data-k="${esc(k)}">↩ Hoàn tác</button></div>`).join('')}` : ''}
   </section>`;
 }
 
@@ -1359,7 +1360,7 @@ function childMessage(day){ return memo('childMessage', [day, S.msgNote], () => 
 function childMessage0(day){
   const {w, tm, pf, open, exS, exam, debts, laterDebts, deferred, notYet, g, extraOld, warm, order, ordOf, groups, isDebtT} = orderedPlan(day, !!SP);
   const dueTxt = t => t.checkDue ? ` [[orange|(nợ bài cũ – làm bù để cô kiểm tra ${fmt(t.checkDue)})]]` : t.backlog ? ' [[orange|(nợ bài cũ)]]' : ` → ${isExam(t)?'hạn':'nộp'} **${fmt(t.due)}**`;
-  const line = t => `• **${t.subject}** [${SRC[t.source]||'Vở'}] ${u(t.content)}${dueTxt(t)}`;
+  const line = t => `• **${t.subject}** [${srcName(t)||'Vở'}] ${u(t.content)}${dueTxt(t)}`;
   // Gop: mon dang on kiem tra -> gop moi bai cua mon; mon khac -> gop bai cung han
   // ---- DONG HO: chia tiet 45 phut + nghi 10 phut (nghi tinh vao khung gio mon), gio bat dau 14:10; moi nhom mon co gio du kien theo khoi luong ----
   const BLOCK = 45, BRK = 10, END = 17*60;
@@ -1381,9 +1382,9 @@ function childMessage0(day){
       if (seen[k]) { seen[k].push(t); return; } seen[k] = [t]; out.push(seen[k]); });
     return out.flatMap(gr => {
       const sl = slot(grpMin(gr));
-      if (exS.has(gr[0].subject)){ const rps = reviewPlan(gr[0].subject); return [...sl.pre, `• [[red|${gr[0].subject}${gr[0].subject==='Toán' ? ' (' + examParts('Toán').map(partName).join(', ') + ')' : ''} – ÔN TẬP / KIỂM TRA]]${sl.tag}`, ...gr.sort((a,b)=>(srcRank(a)-srcRank(b)) || String(a.due||'9').localeCompare(String(b.due||'9'))).map(t=>`   – [${SRC[t.source]||'Vở'}] ${u(t.content)}${dueTxt(t)}`), ...rps.map(r=>`   – **Làm bài (${r.book}):** ${r.text}`), '   – **Cách ôn:** tự làm bài trước, câu nào sai mới xem lại ví dụ trong sách (hoặc clip tối đa 10 phút).']; }
+      if (exS.has(gr[0].subject)){ const rps = reviewPlan(gr[0].subject); return [...sl.pre, `• [[red|${gr[0].subject}${gr[0].subject==='Toán' ? ' (' + examParts('Toán').map(partName).join(', ') + ')' : ''} – ÔN TẬP / KIỂM TRA]]${sl.tag}`, ...gr.sort((a,b)=>(srcRank(a)-srcRank(b)) || String(a.due||'9').localeCompare(String(b.due||'9'))).map(t=>`   – [${srcName(t)||'Vở'}] ${u(t.content)}${dueTxt(t)}`), ...rps.map(r=>`   – **Làm bài (${r.book}):** ${r.text}`), '   – **Cách ôn:** tự làm bài trước, câu nào sai mới xem lại ví dụ trong sách (hoặc clip tối đa 10 phút).']; }
       const main = gr.find(x => !x.backlog);
-      return gr.length===1 ? [...sl.pre, line(gr[0]) + sl.tag] : [...sl.pre, `• **${gr[0].subject}**${main?` → nộp **${fmt(main.due)}**`:''}${sl.tag}`, ...gr.map(t=>`   – [${SRC[t.source]||'Vở'}] ${u(t.content)}${t.backlog && main ? (t.checkDue ? ' [[orange|(nợ – làm bù để cô kiểm tra)]]' : ' [[orange|(nợ bài cũ)]]') : ''}`)];
+      return gr.length===1 ? [...sl.pre, line(gr[0]) + sl.tag] : [...sl.pre, `• **${gr[0].subject}**${main?` → nộp **${fmt(main.due)}**`:''}${sl.tag}`, ...gr.map(t=>`   – [${srcName(t)||'Vở'}] ${u(t.content)}${t.backlog && main ? (t.checkDue ? ' [[orange|(nợ – làm bù để cô kiểm tra)]]' : ' [[orange|(nợ bài cũ)]]') : ''}`)];
     }); };
   const L = [];
   L.push(`[[purple|📚 NHIỆM VỤ ${w===0?'CHỦ NHẬT':'CHIỀU ' + DAYS[w].toUpperCase()} ${pd(day).getDate()}/${pd(day).getMonth()+1}]]`);
@@ -1447,30 +1448,30 @@ function childMessage0(day){
       // Toan (ba 22/10): ghi ro on phan nao (Hinh hoc / So hoc); bai cua phan khong kiem tra xep sau, ghi chu ro
       const eps = gr.sj==='Toán' ? examParts('Toán') : [], tPart = t => isExam(t) ? examPartOf('Toán', t) : partOf('Toán', t.lessonNo || '');
       const other = t => eps.length && tPart(t) && !eps.includes(tPart(t));
-      const tl = t => `   – [${SRC[t.source]||'Vở'}] ${other(t) ? partName(tPart(t)) + ' – ' : ''}${u(t.content)}${isExam(t) ? '' : tagOf(t)}`;
+      const tl = t => `   – [${srcName(t)||'Vở'}] ${other(t) ? partName(tPart(t)) + ' – ' : ''}${u(t.content)}${isExam(t) ? '' : tagOf(t)}`;
       const tks = eps.length ? [...gr.tasks].sort((x,y) => (other(x)?1:0) - (other(y)?1:0)) : gr.tasks;
       L.push(`[[red|${no} ${gr.sj.toUpperCase()}${eps.length ? ' (' + eps.map(partName).join(', ').toUpperCase() + ')' : ''} – ÔN TẬP / KIỂM TRA]]${sl.tag}`, ...tks.filter(t => !other(t)).map(tl), gr.tasks.some(t => /-decuong-GK1-[AB]$/.test(t.keyId||'')) ? '   – **Cách ôn:** che đáp án, làm theo đề cương như đi thi → đưa ba chấm (ba có lời giải) → chữa lại câu sai, đọc to lại phần tự luận.' : '   – **Cách ôn:** đọc lại vở ghi → học thuộc và tự nói to các dòng có ⭐ ở mục 1 → ý nào chưa nói được thì xem lại vở.', ...(eps.includes('HH') ? ['   – **Hình học:** tự vẽ lại từng hình đã học bằng thước và ê ke, vừa vẽ vừa nói tính chất của hình.'] : []), ...tks.filter(other).map(tl));
       return; }
     const dTm = gr.tasks.some(t => t.due===tm);
-    L.push(`[[${col}|${no} ${gr.sj.toUpperCase()}]]${dTm ? ` – nộp **${fmt(tm)}**` : ''}${sl.tag}`, ...gr.tasks.map(t => `   – [${SRC[t.source]||'Vở'}] ${u(t.content)}${tagOf(t)}`));
+    L.push(`[[${col}|${no} ${gr.sj.toUpperCase()}]]${dTm ? ` – nộp **${fmt(tm)}**` : ''}${sl.tag}`, ...gr.tasks.map(t => `   – [${srcName(t)||'Vở'}] ${u(t.content)}${tagOf(t)}`));
   });
   if (SP) SP.groups = groups.map((gr, i) => { const blk = L.slice(SP._gs[i], SP._gs[i+1] ?? L.length).map(msgPlain).filter(x => x.trim());
     const tm0 = (blk[0]||'').match(/⏱\s*([\d:]+)–([\d:]+)\s*\(~(\d+) phút\)/);
     return {no: i+1, subject: gr.sj, title: (blk[0]||'').replace(/\s*⏱.*$/, '').replace(/^\S+\s/, ''), exam: !!gr.exam, hot: !!gr.hot, start: tm0 ? tm0[1] : '', end: tm0 ? tm0[2] : '', min: tm0 ? +tm0[3] : 0,
       hints: blk.filter(x => /^\s+– (Cách ôn|Làm bài|Hình học|Số học)/.test(x)).map(x => x.replace(/^\s+–\s*/, '')),
-      tasks: gr.tasks.map(t => ({id: t.id, src: SRC[t.source]||'Vở', text: u(t.content), tag: msgPlain(tagOf(t)).replace(/[()]/g, '').trim(), status: t.status||'todo', doneAt: t.doneAt||'', kidMark: t.kidMark||'', kidAt: t.kidAt||'', fromKid: !!t.fromKid, ...(t.fromV ? {fromV: t.fromV} : {}), snap: spSnap(t)}))}; });
+      tasks: gr.tasks.map(t => ({id: t.id, src: srcName(t)||'Vở', text: u(t.content), tag: msgPlain(tagOf(t)).replace(/[()]/g, '').trim(), status: t.status||'todo', doneAt: t.doneAt||'', kidMark: t.kidMark||'', kidAt: t.kidAt||'', fromKid: !!t.fromKid, ...(t.fromV ? {fromV: t.fromV} : {}), snap: spSnap(t)}))}; });
   const later = deferred.map(t => ({t, doDay: workDay(t.due)})).concat(notYet.map(t => ({t, doDay: t.due ? workDay(t.due) : workDay(nextLesson(t.subject, day))}))).concat(laterDebts);
   const SHOW_DEADLINE = false;   // tam an muc Ghi vao lich Deadline (ba se bao khi mo lai)
   if (SHOW_DEADLINE && later.length){
     L.push('', '[[purple|⏭️ GHI VÀO LỊCH DEADLINE]]', exam ? 'Hôm nay dành thời gian ôn tập. Các bài sau con ghi vào lịch Deadline, đúng ngày phải làm xong:' : 'Chưa cần làm hôm nay (hôm nay và ngày mai không có tiết môn này). Con ghi vào lịch Deadline, đúng ngày phải làm xong:');
-    later.sort((a,b)=>String(a.doDay).localeCompare(String(b.doDay))).forEach(({t, doDay, debt}) => L.push(`• [[purple|Chiều ${fmt(doDay)}]]: **${t.subject}** [${SRC[t.source]||'Vở'}] ${u(t.content)}${t.due?` (${debt?'nợ, hạn cũ ':'nộp '}${fmt(t.due)})`:''}`));
+    later.sort((a,b)=>String(a.doDay).localeCompare(String(b.doDay))).forEach(({t, doDay, debt}) => L.push(`• [[purple|Chiều ${fmt(doDay)}]]: **${t.subject}** [${srcName(t)||'Vở'}] ${u(t.content)}${t.due?` (${debt?'nợ, hạn cũ ':'nộp '}${fmt(t.due)})`:''}`));
   }
   if (!open.length) L.push('', 'Chưa có bài mới từ cô. Con kiểm tra eNetViet, có bài thì báo ba/mẹ nhé.');
   if (mem.length){ if (SP) SP.memo = true;
     const nQ = mem.reduce((n,x) => n + Math.min(6, (x.key.memorize||[]).length || (x.key.quiz||[]).length), 0), slm = slot(Math.max(10, nQ * 3));
     L.push('', ...slm.pre, `[[blue|🧠 HỌC THUỘC – làm sau bài tập]]${slm.tag}`, 'Gấp vở, tự nói lại to từng dòng có ⭐ ở mục 1 → ý nào chưa nói được thì mở vở/SGK xem lại rồi nói lại. Tối ba hỏi bài.');
   }
-  if (extraOld.length){ L.push('', `[[gray|➕ NẾU CÒN THỜI GIAN – trả nợ bài cũ ba giao thêm (sau khi xong hết nhiệm vụ trên${clk!=null && clk < END ? ', còn khoảng '+(END-clk)+' phút trước 17:00' : ''})]]`); extraOld.forEach(t => L.push(`• **${t.subject}** [${SRC[t.source]||'Vở'}] ${u(t.content)}`)); }
+  if (extraOld.length){ L.push('', `[[gray|➕ NẾU CÒN THỜI GIAN – trả nợ bài cũ ba giao thêm (sau khi xong hết nhiệm vụ trên${clk!=null && clk < END ? ', còn khoảng '+(END-clk)+' phút trước 17:00' : ''})]]`); extraOld.forEach(t => L.push(`• **${t.subject}** [${srcName(t)||'Vở'}] ${u(t.content)}`)); }
   const subs = [...new Set(tkbOf(tm)[dow(tm)].filter(p=>p.s!=='SH').map(p=>p.s))];
   const endWork = clk;
   L.push('', `**🎒 ${w>=1&&w<=5 && (endWork==null || endWork<=END)?'17:00 ':''}Soạn cặp cho ${fmt(tm)}:** ${subs.join(', ')}.${prepOf(tm)[dow(tm)].items!=='—'?' Mang thêm: '+prepOf(tm)[dow(tm)].items+'.':''}`);
@@ -3270,7 +3271,7 @@ const VT = {defs: {}, img: {}, d: {}};
 const VT_LV = [['dat', '✓ Đạt'], ['gan', '◐ Gần đạt'], ['chua', '✗ Chưa đạt']];
 const vietEvs = t => KID.events.filter(e => e.type === 'viet' && (e.taskId === t.id || (t.fromV && e.taskId === t.fromV)));
 // Bai cho ba duyet: lan gui moi nhat cua moi de chua co nhan xet da duyet
-function vietWait(){ const m = {}; KID.events.filter(e => e.type === 'viet').forEach(e => { m[e.vietId === 'sbt-van' ? e.vietId + (e.text || e.taskId) : e.vietId] = e; }); return Object.values(m).filter(e => { const G = KID.grades[e.id]; return !G || G.draft; }); }
+function vietWait(){ const m = {}; KID.events.filter(e => e.type === 'viet').forEach(e => { m[/^(sbt|vo)-/.test(e.vietId) ? e.vietId + (e.text || e.taskId) : e.vietId] = e; }); return Object.values(m).filter(e => { const G = KID.grades[e.id]; return !G || G.draft; }); }
 async function vietDefLoad(id){ if (VT.defs[id]) return; VT.defs[id] = {criteria: []}; try{ const g = await GH.kidGet('bai-viet/' + id + '.json'); if (g.obj){ VT.defs[id] = g.obj; render(); } else delete VT.defs[id]; }catch(e){ delete VT.defs[id]; } }
 async function vietImgLoad(files){ for (const f of files) if (!VT.img[f]){ VT.img[f] = 'wait'; try{ VT.img[f] = await GH.kidImg(f); }catch(e){ VT.img[f] = 'err'; } } render(); }
 const vietForm = e => { const G = KID.grades[e.id] || {}, d = VT.d[e.id] || {}; return {levels: {...(G.levels || {}), ...(d.levels || {})}, good: d.good ?? G.good ?? '', fix: d.fix ?? (G.fix || []).join('\n'), ask: d.ask ?? G.ask ?? '', comment: d.comment ?? G.comment ?? ''}; };
@@ -3280,7 +3281,7 @@ function vietLineHTML(e, noImg){
   if (open && files.some(f => !VT.img[f])) setTimeout(() => vietImgLoad(files), 0);
   const st = !G ? '<b style="color:var(--p1)">chưa chấm</b> – nhắn Claude “chấm bài viết”, hoặc ba tự chấm bên dưới' : G.draft ? '<b style="color:var(--p1)">Claude đã chấm nháp – chờ ba duyệt</b>' : G.retake ? '📷 đã nhờ con chụp lại' : `<b style="color:var(--ok)">đã gửi nhận xét</b> ${stamp0At(G.at)}`;
   const ta = (k, n, r, ph) => `<label style="display:block;margin-top:8px"><b>${n}</b><textarea rows="${r}" data-vt="${esc(e.id)}" data-k="${k}" placeholder="${ph}" style="width:100%;margin-top:3px">${esc(F[k])}</textarea></label>`;
-  return `<details ${open ? 'open' : ''} data-kidq="vt${esc(e.id)}"><summary style="cursor:pointer">${/^soan-/.test(e.vietId) ? '📖 Bài soạn' : /^sbt-/.test(e.vietId) ? '📒 SBT' : /-b\d+$/.test(e.vietId) ? '✍️ Viết' : e.round >= 2 ? '✍️ Bản sửa' : '✍️ Bài viết'} <b>${esc(/^sbt-/.test(e.vietId) ? e.text || '' : (D && D.title) || e.title || '')}</b> (${files.length ? files.length + ' ảnh, ' : ''}${hhmm(e.at)}): ${st}</summary>
+  return `<details ${open ? 'open' : ''} data-kidq="vt${esc(e.id)}"><summary style="cursor:pointer">${/^soan-/.test(e.vietId) ? '📖 Bài soạn' : /^sbt-/.test(e.vietId) ? '📒 SBT' : /^vo-/.test(e.vietId) ? '📷 Bài trong vở' : /-b\d+$/.test(e.vietId) ? '✍️ Viết' : e.round >= 2 ? '✍️ Bản sửa' : '✍️ Bài viết'} <b>${esc(/^(sbt|vo)-/.test(e.vietId) ? e.text || '' : (D && D.title) || e.title || '')}</b> (${files.length ? files.length + ' ảnh, ' : ''}${hhmm(e.at)}): ${st}</summary>
     ${D && D.prompt ? `<p style="margin:8px 0;white-space:pre-wrap"><b>Nhiệm vụ:</b>\n${esc(D.prompt)}</p>${(D.qs || []).length ? `<ol style="margin:4px 0 8px;padding-left:22px">${D.qs.map(q => `<li>${esc(q.q)}</li>`).join('')}</ol>` : ''}` : ''}
     ${e.body ? `<div style="white-space:pre-wrap;border:1px solid var(--line);border-radius:8px;padding:10px;margin:8px 0;max-height:320px;overflow:auto">${esc(e.body)}</div>` : ''}
     <div style="display:flex;gap:10px;flex-wrap:wrap;margin:8px 0">${files.map((f, i) => { const s = VT.img[f]; return s && s.startsWith('data:') ? `<img src="${s}" alt="Trang ${i + 1} bài làm của con" data-act="vtZoom" data-f="${esc(f)}" style="width:${VT.zoom === f ? '100%' : '200px'};max-width:100%;border:1px solid var(--line);border-radius:8px;cursor:zoom-in">` : `<span class="muted">${s === 'err' ? 'Không tải được ảnh ' + (i + 1) : 'Đang tải ảnh ' + (i + 1) + '…'}</span>${s === 'err' ? `<button class="btn ghost xs" data-act="vtImg" data-ev="${esc(e.id)}">Tải lại</button>` : ''}`; }).join('')}</div>
@@ -3315,7 +3316,7 @@ function kidPanelHTML(day){
     : e.type === 'read' ? `📖 Đã đọc kiến thức – ${esc(e.text || '')}`
     : e.type === 'check' ? `✔ Tự kiểm tra kết quả <b>${esc(e.subject)}</b> ${esc(e.book || '')} – ${esc(e.title || '')} (lần ${e.attempt}): <b>${e.got}/${e.max}</b> ý đúng${Object.values(e.res || {}).some(v => v.r === 'wrong') ? ' · ' + Object.entries(e.res).filter(([k, v]) => v.r === 'wrong').map(([k]) => k).join(', ') + ' sai' : ''}`
     : e.type === 'quiz' ? quizLineHTML(e)
-    : e.type === 'viet' ? `✍️ Gửi ${/^soan-/.test(e.vietId) ? 'bài soạn' : /^sbt-/.test(e.vietId) ? 'bài SBT' : e.round >= 2 ? 'bản sửa' : 'bài viết'} <b>${esc(e.subject)}</b> – ${esc(e.title || '')}${(e.files || []).length ? ` (${e.files.length} ảnh)` : ''}`
+    : e.type === 'viet' ? `✍️ Gửi ${/^soan-/.test(e.vietId) ? 'bài soạn' : /^sbt-/.test(e.vietId) ? 'bài SBT' : /^vo-/.test(e.vietId) ? '1 bài trong vở' : e.round >= 2 ? 'bản sửa' : 'bài viết'} <b>${esc(e.subject)}</b> – ${esc(e.title || '')}${(e.files || []).length ? ` (${e.files.length} ảnh)` : ''}`
     : e.type === 'ontap' ? `📚 Ôn tập HK-I <b>${esc(e.subject || '')}</b>: ${e.got}/${e.max} ý đúng (lần ${e.attempt})`
     : e.type === 'start' ? '▶️ Con bắt đầu học' : e.type === 'finish' ? `🏁 Con báo đã xong buổi học${e.text ? ' – ' + esc(e.text) : ''}`
     : e.type === 'note' ? `💬 Con nhắn ba: <b>${esc(e.text || '')}</b>` : e.type === 'redeem' ? `🎁 Con xin đổi thưởng: <b>${esc(e.name || '')}</b> (🏅 ${esc(e.cost)})` : e.type === 'redeemCancel' ? '↩️ Con huỷ phiếu đổi thưởng' : esc(e.type);
