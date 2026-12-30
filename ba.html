@@ -3169,7 +3169,7 @@ async function applyKid(ev){
     if (t){ await updTask(t.id, patch); return; }
     if (String(ev.taskId).startsWith('v:')){
       const ex = S.tasks.find(x => x.fromV === ev.taskId); if (ex){ await updTask(ex.id, patch); return; }   // ba 4/11: con bam roi bo bam -> sua bai da luu, khong tao trung
-      const vt = defaultSBT(day).find(x => x.id === ev.taskId) || (ev.snap ? {...ev.snap} : null); if (!vt) return;
+      const v0 = defaultSBT(day).find(x => x.id === ev.taskId), vt = v0 || ev.snap ? {...(v0 || {}), ...(ev.snap || {})} : null; if (!vt) return;   // ba 30/12: noi dung = dung cai con DA THAY luc bam (ev.snap), khong tinh lai (bam lien 2 bai SBT cung mon -> truoc bi ghi nham cau ke tiep)
       const {id, virtual, ...rest} = vt; await addTask({...rest, ...patch, fromV: ev.taskId}); return; }
     return;
   }
