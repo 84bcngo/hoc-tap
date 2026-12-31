@@ -359,6 +359,20 @@ mark.kwm{background:#ffe066;color:inherit;border-radius:4px;padding:0 3px;font-w
   .stamp{width:44px;height:44px}
   .tkb{font-size:12px} .tkb td{padding:5px;height:44px}
 }
+/* ba 31/12: dien thoai – gon chieu dai trang */
+@media (max-width:560px){
+  .nav button{font-size:10px;white-space:nowrap;padding:6px 0;min-width:0;letter-spacing:-.02em}
+  #chatFab{left:12px;bottom:72px;padding:9px 13px} #chatFab .fl{display:none}
+  .main{padding:12px 12px 120px}
+  .panel{padding:14px}
+  .top h1{font-size:23px} .top{gap:4px 10px}
+  .stats{gap:8px;margin:12px 0} .stat{padding:8px 10px;gap:8px} .stat .em{font-size:22px} .stat b{font-size:20px} .stat span{font-size:12px;line-height:1.3}
+  .headline > .owl{display:none}
+  .task{padding:10px 12px} .task.m-ok{gap:4px} .task.m-ok .txt .btn{padding:5px 10px;font-size:12px} .task.m-ok .stamp{width:34px;height:34px;font-size:16px}
+  .rwgrid,.badges{grid-template-columns:1fr 1fr;gap:8px} .rw{padding:10px 8px;gap:4px} .rw .em{font-size:28px} .rw b{font-size:14px} .rw .cost{font-size:16px} .rw .btn{margin-top:auto}
+  .sjbars{grid-template-columns:1fr 1fr;gap:8px}
+  .rlist li > span:nth-child(2){flex:1 1 calc(100% - 40px)!important}
+}
 @media (prefers-reduced-motion:reduce){ *{transition:none!important;animation:none!important} }
 </style>
 </head>
@@ -1326,7 +1340,7 @@ function renderNow(){
     </main></div>
     ${S.toast ? `<div class="toast" role="status">${esc(S.toast)}</div>` : ''}
     ${S.chatOpen ? `<section id="chatBox" role="dialog" aria-label="Nhắn ba">${viewChat(evs)}</section>` : ''}
-    <button id="chatFab" class="${!S.chatOpen && baUnread() ? 'has' : ''}" data-act="chatToggle">${S.chatOpen ? '✕ Đóng' : '💬 Nhắn ba'}${!S.chatOpen && baUnread() ? `<b class="nbadge">${baUnread()}</b>` : ''}</button>`;
+    <button id="chatFab" class="${!S.chatOpen && baUnread() ? 'has' : ''}" data-act="chatToggle">${S.chatOpen ? '✕ Đóng' : '💬<span class="fl"> Nhắn ba</span>'}${!S.chatOpen && baUnread() ? `<b class="nbadge">${baUnread()}</b>` : ''}</button>`;
   if (S.chatOpen){ const l = document.getElementById('chatList'); if (l) l.scrollTop = l.scrollHeight; const t = document.getElementById('chatTxt'); if (t && S.chatFocus){ t.focus(); t.setSelectionRange(t.value.length, t.value.length); } markChatSeen(); }
 }
 
