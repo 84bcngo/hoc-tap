@@ -53,6 +53,7 @@ h1,h2,h3{font-family:var(--f-disp);line-height:1.15;margin:0}
 .top h1{font-size:34px;font-weight:800}
 .top .sub{color:var(--muted);margin-top:2px}
 .top .grow{flex:1;min-width:220px}
+.daytoggle.pdays{display:inline-flex;flex-wrap:wrap;border-radius:20px;margin:0 0 10px}
 .daytoggle{display:flex;background:var(--card);border:2px solid var(--line);border-radius:99px;padding:3px}
 .daytoggle button{border:0;background:none;border-radius:99px;padding:6px 14px;font-weight:600;color:var(--muted)}
 .daytoggle button[aria-pressed="true"]{background:var(--violet);color:var(--violet-ink)}
@@ -1128,17 +1129,25 @@ const VK = {soan: ['bài soạn', '📖 Soạn bài trước khi học', '📖 X
   vo: ['bài trong vở', '📷 Chụp 1 bài trong vở', '📷 Chụp 1 bài trong vở gửi ba', 'Nhiệm vụ', 'mỗi buổi chỉ cần 1 bài'],
   buoc: ['bài buổi này', '✍️ Bài viết làm nhiều buổi', '✍️ Xem nhiệm vụ & gửi bài', 'Nhiệm vụ buổi này', 'mỗi buổi một bước nhỏ']};
 const vkOf = id => /^soan-/.test(id) ? VK.soan : /^sbt-/.test(id) ? VK.sbt : /^vo-/.test(id) ? VK.vo : /-b\d+$/.test(id) ? VK.buoc : null;
+const vtMode = t => S.vMode || ((ls.get(vtKey(t), null) || '').trim() ? 'chu' : 'anh');   // dang go do -> mo lai o chu
 const vtKey = t => 'goc-viet-' + taskIds(t)[0];
-function vtText(t, v){ const d = ls.get(vtKey(t), null); if (d !== null) return d; const e = v.prev && allEvents().filter(x => x.type === 'viet' && x.vietId === v.prev && x.body).pop(); return e ? e.body : ''; }   // buoi sau: san bai da gui buoi truoc
+function vtText(t, v){ const d = ls.get(vtKey(t), null); if (d !== null) return d; const own = vietRuns(t, v).filter(x => x.body).pop(); if (own) return own.body; const e = v.prev && allEvents().filter(x => x.type === 'viet' && x.vietId === v.prev && x.body).pop(); return e ? e.body : ''; }   // buoi sau: san bai da gui buoi truoc
 const vietRuns = (t, v) => allEvents().filter(e => e.type === 'viet' && e.vietId === v.id && isOfTask(e, t));
 const isSoan = v => !!v && !!VK[v.type];
+const canRe = (v, last) => !!v && !!last && last.round < 2 && (!isSoan(v) || (v.type === 'buoc' && v.input === 'text'));   // ba 31/12: buoi viet duoc gui ban sua 1 lan (truoc chi bai viet le)
 const vietG = e => { const g = e && S.grades[e.id]; return g && !g.draft ? g : null; };
 function vietBtnHTML(t, day){
   const v = vietOf(t); if (!v) return '';
   const rs = vietRuns(t, v), last = rs[rs.length - 1], g = vietG(last);
   if (v.type === 'vo' && !last && allEvents().some(e => e.type === 'viet' && /^vo-toan-/.test(e.vietId) && e.day === today())) return '<div class="ktbtn"><span class="small muted">📷 Hôm nay con đã gửi 1 bài Toán, bài này không cần chụp.</span></div>';
-  const st = !last ? (isSoan(v) ? VK[v.type][4] : 'viết vào tập xong thì chụp ảnh gửi') : g ? (!g.retake && isSoan(v) ? 'đã có nhận xét' : g.retake ? 'ảnh chưa rõ – con chụp lại nhé' : last.round >= 2 ? 'đã có nhận xét bản sửa' : 'đã có nhận xét – xem rồi sửa 1 lần') : `đã gửi lúc ${hm(last.at)} · chờ nhận xét`;
-  return `<div class="ktbtn"><button class="btn ${!last || (g && (g.retake || (!isSoan(v) && last.round < 2))) ? 'hi' : 'line'}" data-act="vOpen" data-id="${esc(t.id)}" data-day="${day}">${!last ? (isSoan(v) ? VK[v.type][2] : '✍️ Xem nhiệm vụ & gửi bài viết') : g ? '💡 Xem nhận xét' : '✍️ Xem bài đã gửi'}</button><span class="small muted">${st}</span></div>`;
+  const st = !last ? (isSoan(v) ? VK[v.type][4] : 'viết vào tập xong thì chụp ảnh gửi') : g ? (!g.retake && isSoan(v) && !canRe(v, last) ? 'đã có nhận xét' : g.retake ? 'ảnh chưa rõ – con chụp lại nhé' : last.round >= 2 ? 'đã có nhận xét bản sửa' : 'đã có nhận xét – xem rồi sửa 1 lần') : `đã gửi lúc ${hm(last.at)} · chờ nhận xét`;
+  return `<div class="ktbtn"><button class="btn ${!last || (g && (g.retake || canRe(v, last))) ? 'hi' : 'line'}" data-act="vOpen" data-id="${esc(t.id)}" data-day="${day}">${!last ? (isSoan(v) ? VK[v.type][2] : '✍️ Xem nhiệm vụ & gửi bài viết') : g ? '💡 Xem nhận xét' : '✍️ Xem bài đã gửi'}</button><span class="small muted">${st}</span></div>`;
+}
+// ba 31/12: bai viet (7 ngay qua) da co nhan xet, con chua gui ban sua -> nut mo lai o Hom nay (nhiem vu cu khong con trong ke hoach hom nay)
+function vietFixHTML(evs){
+  const last = {}; evs.filter(e => e.type === 'viet' && e.day >= addDays(today(), -7)).forEach(e => { last[e.vietId] = e; });
+  const xs = Object.values(last).filter(e => { const v = S.viet[e.vietId], g = vietG(e); return v && g && ((g.fix || []).length || g.retake) && (g.retake || canRe(v, e)) && !evs.some(x => x.type === 'viet' && (S.viet[x.vietId] || {}).prev === e.vietId) && S.plans[e.planDay] && findTask(planTasks(S.plans[e.planDay]), e.taskId); });
+  return xs.length ? `<div class="panel"><div class="ph"><h2>✏️ Bài cần sửa</h2></div>${xs.map(e => `<div style="margin:0 0 10px"><span class="chip" style="${sjStyle(e.subject)}">${ic(e.subject)} ${esc(e.subject)}</span> <span class="small">${esc(e.title)}</span><div class="actions" style="margin-top:6px"><button class="btn hi" data-act="vOpen" data-id="${esc(e.taskId)}" data-day="${e.planDay}">💡 Xem nhận xét & gửi bản sửa</button></div></div>`).join('')}</div>` : '';
 }
 function vietTask(){ const o = S.vOpen; if (!o) return null; return findTask(planTasks(S.plans[o.day]), o.id); }
 function vietGradeHTML(v, e){
@@ -1148,7 +1157,7 @@ function vietGradeHTML(v, e){
   return `<div class="panel"><h2 style="margin:0">💡 Nhận xét ${isSoan(v) ? VK[v.type][0] : e.round >= 2 ? 'bản sửa' : 'bài viết'}</h2>
     <div class="vlv">${(v.criteria || []).filter(c => (g.levels || {})[c.k]).map(c => { const L = VLV[g.levels[c.k]] || VLV.gan; return `<span class="chip ${L[1]}">${esc(c.n)}: ${L[0]}</span>`; }).join('')}</div>
     ${g.good ? `<div class="model"><b>👍 Điểm tốt:</b> ${esc(g.good)}</div>` : ''}
-    ${fix.length ? `<div class="mis" style="margin-top:8px"><b>✏️ ${isSoan(v) ? v.type === 'buoc' ? 'Buổi sau con sửa' : 'Lần sau con để ý' : `Con sửa ${fix.length} chỗ`}:</b><ol style="margin:4px 0 0;padding-left:20px">${fix.map(x => `<li>${esc(x)}</li>`).join('')}</ol></div>` : ''}
+    ${fix.length ? `<div class="mis" style="margin-top:8px"><b>✏️ ${isSoan(v) ? v.type === 'buoc' ? canRe(v, e) ? 'Con sửa (gửi lại 1 lần, hoặc sửa luôn ở buổi sau)' : 'Buổi sau con sửa' : 'Lần sau con để ý' : `Con sửa ${fix.length} chỗ`}:</b><ol style="margin:4px 0 0;padding-left:20px">${fix.map(x => `<li>${esc(x)}</li>`).join('')}</ol></div>` : ''}
     ${g.ask ? `<div class="yours"><b>🤔 Con nghĩ thêm:</b> ${esc(g.ask)}</div>` : ''}
     ${g.comment ? `<div class="yours"><b>💬 Ba nhắn:</b> ${esc(g.comment)}</div>` : ''}</div>`;
 }
@@ -1159,15 +1168,21 @@ function viewViet(){
   const t = vietTask(), v = vietOf(t);
   if (!v) return `<div class="panel" style="margin-top:20px"><p>Không tìm thấy nhiệm vụ này.</p><button class="btn" data-tab="home">Về Hôm nay</button></div>`;
   const rs = vietRuns(t, v), last = rs[rs.length - 1], g = vietG(last), pics = S.vPics;
-  const canSend = !last || !!(g && (g.retake || (!isSoan(v) && last.round < 2))), round = !last ? 1 : g && g.retake ? last.round : last.round + 1;
+  const canSend = !last || !!(g && (g.retake || canRe(v, last))), round = !last ? 1 : g && g.retake ? last.round : last.round + 1;
   // buoi truoc cua bai viet nhieu buoi: nhac lai nhan xet da duyet de con sua tiep
   const pe = v.prev && allEvents().filter(e => e.type === 'viet' && e.vietId === v.prev).pop(), pg = vietG(pe);
   const prevG = pg && (pg.fix || []).length ? `<div class="mis" style="margin-top:12px"><b>✏️ Nhận xét buổi trước – hôm nay con sửa luôn:</b><ol style="margin:4px 0 0;padding-left:20px">${pg.fix.map(x => `<li>${esc(x)}</li>`).join('')}</ol></div>` : '';
   const list = (h, xs) => (xs || []).length ? `<h3 style="font-size:17px;margin:12px 0 4px">${h}</h3><ul style="margin:0;padding-left:20px">${xs.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : '';
   const txt = v.input === 'text';
-  if (txt && canSend) return head() + `<div class="panel"><h2 style="margin:0">📤 Gửi bài</h2><p class="small" style="margin:6px 0 10px">Viết trong Word rồi chép (Ctrl+C), dán (Ctrl+V) <b>cả bài từ đầu đến giờ</b> vào ô này. Không có máy thì gõ thẳng ở đây, app tự giữ bài.</p>
-      <textarea data-vtext="${esc(vtKey(t))}" rows="14" aria-label="Bài viết của con" style="width:100%;font-size:16px;line-height:1.6;padding:12px;border:2px solid var(--line);border-radius:12px;box-sizing:border-box" placeholder="Dán bài vào đây…">${esc(vtText(t, v))}</textarea>
-      ${S.vErr ? `<p class="err" role="alert">${esc(S.vErr)}</p>` : ''}<div class="actions"><button class="btn" data-act="vSend">📤 Gửi bài cho ba</button></div></div>`;
+  const picsH = pics.length ? `<div class="vpics">${pics.map((p, i) => `<figure><img src="${p.url}" alt="Ảnh trang ${i + 1}"><figcaption>Trang ${i + 1}${S.vBusy ? '' : ` <button class="btn line" style="padding:2px 10px;font-size:12px" data-act="vDel" data-i="${i}">Bỏ ảnh</button>`}</figcaption></figure>`).join('')}</div>` : '';
+  const pickH = pics.length < VMAX && !S.vBusy ? `<label class="btn ${pics.length ? 'line' : 'hi'} vpick">📷 ${pics.length ? 'Thêm trang' : 'Chụp / chọn ảnh'}<input type="file" accept="image/*" multiple data-vfile></label>` : '';
+  // ba 31/12: bai viet nhieu buoi gui 1 trong 2 cach: chup tap (mac dinh) hoac go / dan chu
+  if (txt && canSend){ const md = vtMode(t); return head() + `<div class="panel"><h2 style="margin:0">📤 ${round >= 2 ? 'Gửi bản sửa' : 'Gửi bài'}</h2>
+      <div class="daytoggle pdays" role="group" aria-label="Cách gửi bài" style="margin-top:10px"><button data-act="vMode" data-v="anh" aria-pressed="${md === 'anh'}">📷 Chụp ảnh tập</button><button data-act="vMode" data-v="chu" aria-pressed="${md === 'chu'}">⌨️ Gõ hoặc dán chữ</button></div>
+      ${md === 'anh' ? `<p class="small" style="margin:0 0 10px">Viết vào tập rồi chụp ${round >= 2 ? 'phần con vừa sửa hoặc viết thêm' : 'phần viết hôm nay'}. Chụp thẳng, đủ sáng, mỗi trang 1 ảnh (tối đa ${VMAX} ảnh).</p>${picsH}`
+        : `<p class="small" style="margin:0 0 10px">Gõ thẳng vào ô này, hoặc chép từ Word (Ctrl+C) rồi dán (Ctrl+V) <b>cả bài từ đầu đến giờ</b>. App tự giữ bài đang gõ.</p>
+      <textarea data-vtext="${esc(vtKey(t))}" rows="14" aria-label="Bài viết của con" style="width:100%;font-size:16px;line-height:1.6;padding:12px;border:2px solid var(--line);border-radius:12px;box-sizing:border-box" placeholder="Gõ hoặc dán bài vào đây…">${esc(vtText(t, v))}</textarea>`}
+      ${S.vErr ? `<p class="err" role="alert">${esc(S.vErr)}</p>` : ''}<div class="actions">${md === 'anh' ? pickH + (pics.length ? `<button class="btn" data-act="vSend" ${S.vBusy ? 'disabled' : ''}>${S.vBusy ? '⏳ ' + esc(S.vBusy) : `📤 Gửi ${pics.length} ảnh cho ba`}</button>` : '') : '<button class="btn" data-act="vSend">📤 Gửi bài cho ba</button>'}</div></div>`; }
   function head(){ return `<div class="panel quizhead" style="margin-top:20px;${sjStyle(v.subject)}"><button class="btn line" data-tab="home" style="float:right">← Về Hôm nay</button>
       <div class="small" style="font-weight:700">${ic(v.subject)} ${esc(v.subject)} · ${VK.buoc[1]}</div><h2>${esc(v.title)}</h2><p class="small" style="margin:6px 0 0">${esc([v.length, v.min ? '~' + v.min + ' phút' : '', v.pages].filter(Boolean).join(' · '))}</p></div>
     ${[...rs].reverse().map(e => vietGradeHTML(v, e)).join('')}${prevG}
@@ -1208,9 +1223,9 @@ async function vietAdd(files){
   render();
 }
 async function vietSend(){
-  const t = vietTask(), v = vietOf(t); if (!v || S.vBusy) return; const body = v.input === 'text' ? vtText(t, v).trim() : '';
-  if (v.input === 'text' ? body.length < 20 : !S.vPics.length){ if (v.input === 'text'){ S.vErr = 'Ô bài viết còn trống – con dán hoặc gõ bài vào nhé.'; render(); } return; }
-  const rs = vietRuns(t, v), last = rs[rs.length - 1], g = vietG(last), pics = S.vPics, day = today(), planDay = S.vOpen.day;
+  const t = vietTask(), v = vietOf(t); if (!v || S.vBusy) return; const chu = v.input === 'text' && vtMode(t) === 'chu', body = chu ? vtText(t, v).trim() : '';
+  if (chu ? body.length < 20 : !S.vPics.length){ if (chu){ S.vErr = 'Ô bài viết còn trống – con dán hoặc gõ bài vào nhé.'; render(); } return; }
+  const rs = vietRuns(t, v), last = rs[rs.length - 1], g = vietG(last), pics = chu ? [] : S.vPics, day = today(), planDay = S.vOpen.day;
   const round = !last ? 1 : g && g.retake ? last.round : last.round + 1, evId = S.vEv = S.vEv || rid();
   S.vErr = ''; const files = [];
   try{
@@ -1341,6 +1356,7 @@ function viewHome(evs){
     <div class="stat" data-tab="award" style="cursor:pointer"><span class="em">🏅</span><div><b>${LG.balance}${LG.stars ? ` <span style="font-size:.75em">⭐ ${HH.starTxt(LG.stars)}</span>` : ''}</b><span>Huy hiệu · tuần này +${LG.cur.total}</span></div></div>
     <div class="stat"><span class="em">${startEv ? '⏱️' : '▶️'}</span><div><b>${startEv ? hm(startEv.at) : '--:--'}</b><span>${startEv ? 'Bắt đầu học lúc' : 'Chưa bấm bắt đầu'}</span></div></div>
   </div>
+  ${(d => { const m = d ? progMiss(d, evs) : []; return m.length ? `<div class="panel" style="margin-bottom:16px"><div class="row" style="gap:12px;align-items:center;flex-wrap:wrap"><span>✏️ ${dayName(d)} ${fmt(d)} con chưa nhập bài <b>${m.map(esc).join(', ')}</b>.</span><button class="btn hi" data-act="pgo" data-v="${d}">Nhập bù</button></div></div>` : ''; })(progBackDays()[0])}
   <div class="cols">
     <div>
       <div class="panel">
@@ -1354,6 +1370,7 @@ function viewHome(evs){
         <div class="ph"><h2>Mai ${fmt(tm)} học</h2></div>
         ${periodsOf(tm).length ? `<ul class="periods">${periodsOf(tm).map((x, i) => `<li><span class="n">${i+1}</span><span class="chip" style="${sjStyle(x.s)}">${ic(x.s)} ${esc(pName(x))}</span></li>`).join('')}</ul>` : '<p class="muted small">Chưa có thời khóa biểu.</p>'}
       </div>
+      ${vietFixHTML(evs)}
       <div class="panel">
         <div class="ph"><h2>Sắp kiểm tra</h2></div>
         ${exams.length ? exams.map(e => { const n = Math.round((pd(e.due) - pd(T)) / 864e5); return `<div class="exam"><div class="cd">${n}<small>ngày</small></div><div><b>${esc(e.subject)}</b><div class="small muted">${fmt(e.due)}</div></div></div>`; }).join('') : '<p class="muted small">Chưa có lịch kiểm tra.</p>'}
@@ -1481,16 +1498,24 @@ function lessonFieldHTML(sj, v, d){
   let n = Math.max(1, (S.progN || {})[sj] || 1, cs.length); for (let i = 1; i < LESSON_MAX; i++) if (v[key(i)] !== undefined) n = Math.max(n, i + 1);
   n = Math.min(n, LESSON_MAX);
   const rows = Array.from({length: n}, (_, i) => i ? `<span class="small muted" style="margin-top:4px">Bài thứ ${i + 1}</span>${sel(key(i), valOf(i), false)}` : sel('lesson', valOf(0), true)).join('');
-  return `<label class="f lessonf">Bài học${rows}${n < LESSON_MAX ? `<button class="linkbtn small" data-act="lesson2" data-sj="${esc(sj)}" data-n="${n + 1}">＋ Hôm nay học ${n + 1} bài</button>` : ''}</label>`;
+  return `<label class="f lessonf">Bài học${rows}${n < LESSON_MAX ? `<button class="linkbtn small" data-act="lesson2" data-sj="${esc(sj)}" data-n="${n + 1}">＋ ${progDay() === today() ? 'Hôm nay' : 'Hôm đó'} học ${n + 1} bài</button>` : ''}</label>`;
 }
+// Ba 31/12: nhap bu bai cua 2 ngay hoc gan nhat (con quen nhap). Su kien 'progress' mang day = ngay hoc do, late: true -> app ba ghi dung ngay.
+function progBackDays(){ const out = []; for (let i = 1; i <= 7 && out.length < 2; i++){ const d = addDays(today(), -i); if (progSubs(d).length) out.push(d); } return out; }
+const progSubs = d => [...new Set(periodsOf(d).map(x => x.s).filter(s => !SKIP_PROG.has(s)))];
+const progDay = () => S.progDay && progBackDays().includes(S.progDay) ? S.progDay : today();
+const progMiss = (d, evs) => progSubs(d).filter(sj => !evs.some(e => e.type === 'progress' && e.day === d && e.subject === sj));
+const dayName = d => d === today() ? 'Hôm nay' : d === addDays(today(), -1) ? 'Hôm qua' : DAYS[dow(d)];
 function viewAdd(evs){
-  const T = today(), subs = [...new Set(periodsOf(T).map(x => x.s).filter(s => !SKIP_PROG.has(s)))];
+  const T = progDay(), late = T !== today(), subs = [...new Set(periodsOf(T).map(x => x.s).filter(s => !SKIP_PROG.has(s)))];
   const doneP = evs.filter(e => e.type === 'progress' && e.day === T);
   const allSubs = (S.common && S.common.subjects) || ['Toán','Văn','Tiếng Anh','KHTN','LS&ĐL','Công nghệ','GDCD','Tin học','GDĐP','Âm nhạc','Mĩ thuật','Thể dục','HĐTN','Khác'];
-  const newT = evs.filter(e => e.type === 'newtask' && e.day === T);
+  const newT = evs.filter(e => e.type === 'newtask' && e.day === today());
+  const dayBtn = d => { const m = d === today() ? 0 : progMiss(d, evs).length; return `<button data-act="pday" data-v="${d}" aria-pressed="${d === T}">${dayName(d)}${d === today() ? '' : ' ' + fmt(d).replace(/^\S+ /, '')}${m ? ` · <b style="color:${d === T ? 'inherit' : 'var(--no)'}">thiếu ${m} môn</b>` : ''}</button>`; };
   return `<div class="cols" style="margin-top:20px"><div>
-    <div class="panel"><div class="ph"><h2>Sáng nay trên lớp học bài gì?</h2><span class="small muted">${DAYS[dow(T)]} ${fmt(T)}</span></div>
-      <p class="small muted" style="margin-top:0">Mỗi môn chọn tiết hôm nay thế nào. Học bài mới thì ghi số bài và trang tới đâu theo vở ghi. Ba dựa vào đây để giao bài chiều nay.</p>
+    <div class="panel"><div class="ph"><h2>${late ? `Nhập bù: ${dayName(T).toLowerCase()} trên lớp học bài gì?` : 'Sáng nay trên lớp học bài gì?'}</h2><span class="small muted">${DAYS[dow(T)]} ${fmt(T)}</span></div>
+      <div class="daytoggle pdays" role="group" aria-label="Nhập bài cho ngày nào">${[today(), ...progBackDays()].map(dayBtn).join('')}</div>
+      <p class="small muted" style="margin-top:0">${late ? `Con đang ghi bài của <b>${DAYS[dow(T)]} ${fmt(T).replace(/^\S+ /, '')}</b>. Mở vở ghi ngày đó để ghi đúng bài và trang. ` : ''}Mỗi môn chọn tiết ${late ? 'hôm đó' : 'hôm nay'} thế nào. Học bài mới thì ghi số bài và trang tới đâu theo vở ghi. Ba dựa vào đây để giao bài${late ? '' : ' chiều nay'}.</p>
       ${subs.length ? `<div class="form">${subs.map(sj => { const v = S.prog[sj] || {}, d = [...doneP].reverse().find(e => e.subject === sj), mode = v.mode || (d && d.mode) || 'new'; return `<div class="prow">
         <div class="prow-h"><span class="chip" style="${sjStyle(sj)}">${ic(sj)} ${esc(sj)}</span>
           <span class="modes" role="group" aria-label="Tiết ${esc(sj)} hôm nay">${MODES.map(([k, i, n]) => `<button class="mode ${k === 'off' ? 'off' : ''}" aria-pressed="${mode === k}" data-act="pmode" data-sj="${esc(sj)}" data-v="${k}">${i} ${n}</button>`).join('')}</span>
@@ -1499,7 +1524,7 @@ function viewAdd(evs){
           <label class="f">Trang<input type="text" data-prog="${esc(sj)}" data-k="pages" value="${esc(v.pages ?? (d ? d.pages || '' : ''))}" placeholder="90–92"></label>` : `<p class="small muted" style="margin:0;align-self:center">${mode === 'off' ? 'Tiết này không học – ba sẽ dời bài của môn này sang buổi học sau.' : 'Không học bài mới – không cần ghi số bài.'}</p>`}
           <label class="f">${mode === 'new' ? 'Phần / ghi chú' : 'Ghi chú (nếu có)'}<input type="text" data-prog="${esc(sj)}" data-k="part" value="${esc(v.part ?? (d ? d.part || '' : ''))}" placeholder="${mode === 'new' ? 'vd Luyện tập 2' : mode === 'off' ? 'vd cô đi họp' : mode === 'test' ? 'vd kiểm tra 15 phút Bài 13' : 'vd ôn đề cương câu 1–10'}"></label></div>
       </div>`; }).join('')}</div>
-      <div class="actions"><button class="btn" data-act="saveProg">💾 Gửi bài đã học cho ba</button>${doneP.length ? `<span class="ok-note">Đã gửi ${new Set(doneP.map(e => e.subject)).size} môn · lần cuối ${hm(doneP[doneP.length-1].at)}</span>` : ''}</div>`
+      <div class="actions"><button class="btn" data-act="saveProg">💾 Gửi bài đã học${late ? ' ' + dayName(T).toLowerCase() : ''} cho ba</button>${doneP.length ? `<span class="ok-note">Đã gửi ${new Set(doneP.map(e => e.subject)).size} môn · lần cuối ${hm(doneP[doneP.length-1].at)}</span>` : ''}</div>`
       : '<p class="muted">Hôm nay không có tiết học cần ghi.</p>'}
     </div></div>
     <div><div class="panel"><div class="ph"><h2>Cô giao bài mới</h2></div>
@@ -1643,7 +1668,8 @@ app.addEventListener('click', async e => {
     case 'qSubmit': submitQuiz(!!d.force); break;
     case 'ktOpen': S.kOpen = {id: d.id, day: d.day}; S.kConfirm = false; S.kRedo = false; S.tab = 'check'; render(); window.scrollTo(0, 0); break;
     case 'ktPick': { const t = ktTask(); if (!t) return; const D = ktDraft(t); const v = /^\d+$/.test(d.v) ? +d.v : d.v; if (D.a[d.p] === v) delete D.a[d.p]; else D.a[d.p] = v; ktSave(t); S.kConfirm = false; render(); break; }
-    case 'vOpen': if (S.vBusy) return; if (!S.vOpen || S.vOpen.id !== d.id){ S.vPics = []; S.vEv = ''; } S.vOpen = {id: d.id, day: d.day}; S.vErr = ''; S.tab = 'viet'; render(); window.scrollTo(0, 0); break;
+    case 'vOpen': if (S.vBusy) return; if (!S.vOpen || S.vOpen.id !== d.id){ S.vPics = []; S.vEv = ''; S.vMode = ''; } S.vOpen = {id: d.id, day: d.day}; S.vErr = ''; S.tab = 'viet'; render(); window.scrollTo(0, 0); break;
+    case 'vMode': if (S.vBusy) return; S.vMode = d.v; S.vErr = ''; render(); break;
     case 'vDel': S.vPics.splice(+d.i, 1); render(); break;
     case 'vSend': await vietSend(); break;
     case 'ktSubmit': ktSubmit(!!d.force); break;
@@ -1679,19 +1705,21 @@ app.addEventListener('click', async e => {
     case 'read': addEvent({type: 'read', kid: d.k, text: d.t, planDay: d.day}); toast('Giỏi lắm! Giờ làm bài tập nào ✏️'); break;
     case 'pmode': S.prog[d.sj] = {...(S.prog[d.sj] || {}), mode: d.v}; render(); break;
     case 'lesson2': S.progN = {...(S.progN || {}), [d.sj]: +d.n || 2}; render(); break;
+    case 'pgo':
+    case 'pday': { if (d.act === 'pgo'){ S.tab = 'add'; window.scrollTo(0, 0); } S.progBy = {...(S.progBy || {}), [progDay()]: {p: S.prog, n: S.progN}}; const o = S.progBy[d.v] || {}; S.progDay = d.v === today() ? '' : d.v; S.prog = o.p || {}; S.progN = o.n || {}; render(); break; }   // chua gui thi giu rieng tung ngay
     case 'saveProg': {
-      let n = 0;
+      const PD = progDay(), late = PD !== today(); let n = 0;
       const miss = [];
       Object.entries(S.prog).forEach(([sj, v]) => {
         // Ba 30/11: o nao con khong sua thi lay gia tri da gui hom nay (dung nhu dang hien tren man hinh) – truoc day sua rieng Trang thi bi bao thieu so bai, sua rieng bai thi Trang bi gui rong
-        const d0 = [...allEvents()].reverse().find(e => e.type === 'progress' && e.subject === sj && e.day === today()) || {}, mode = v.mode || d0.mode || 'new';
+        const d0 = [...allEvents()].reverse().find(e => e.type === 'progress' && e.subject === sj && e.day === PD) || {}, mode = v.mode || d0.mode || 'new';
         const ks = Array.from({length: LESSON_MAX}, (_, i) => i ? 'lesson' + (i + 1) : 'lesson'), o = d0.mode !== 'off' ? String(d0.lesson || '').split(/\s*,\s*/) : [];
         v.lesson = [...new Set(ks.map((k, i) => String(v[k] ?? o[i] ?? '').trim()).filter(Boolean))].join(', ');
         const pages = v.pages ?? d0.pages ?? '', part = v.part ?? d0.part ?? '';
         if (mode === 'new' && !v.lesson){ if (v.mode || v.pages || v.part) miss.push(sj); return; }
-        addEvent({type: 'progress', subject: sj, mode, lesson: mode === 'new' ? v.lesson : '', pages: mode === 'new' ? String(pages).trim() : '', part: String(part).trim()}); n++; });
+        addEvent({type: 'progress', ...(late ? {day: PD, late: true} : {}), subject: sj, mode, lesson: mode === 'new' ? v.lesson : '', pages: mode === 'new' ? String(pages).trim() : '', part: String(part).trim()}); n++; });
       if (miss.length){ toast('Con ghi số bài cho ' + miss.join(', ') + ' (hoặc chọn tình huống khác)'); if (!n) return; }
-      if (!n){ toast('Con chọn tình huống hoặc ghi số bài trước nhé'); return; } S.prog = {}; toast('Đã gửi bài đã học ' + n + ' môn cho ba'); break; }
+      if (!n){ toast('Con chọn tình huống hoặc ghi số bài trước nhé'); return; } S.prog = {}; S.progN = {}; toast('Đã gửi bài đã học ' + (late ? fmt(PD) + ' ' : '') + n + ' môn cho ba'); break; }
     case 'newTask': {
       const t = S.nt; if (!t.subject || !t.content.trim()){ toast('Chọn môn và ghi nội dung bài'); return; }
       addEvent({type: 'newtask', subject: t.subject, content: t.content.trim(), source: t.source, due: t.due}); S.nt = {subject: '', content: '', source: 'V', due: ''}; toast('Đã báo bài mới cho ba'); break; }

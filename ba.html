@@ -781,17 +781,20 @@ function lsdlPlanDay(d){
   let best = c[0], bl = afternoonLoad(c[0]); c.slice(1).forEach(y => { const l = afternoonLoad(y); if (l < bl){ best = y; bl = l; } });
   return {plan: best, nc, cands: c};
 }
+const lateDay = p => { if (!p.kidAt || p.date < '2026-12-30') return ''; const k = iso(new Date(p.kidAt)); return k > p.date ? k : ''; };   // ngay con nhap bu ('' = nhap dung ngay)
+function lateUnit(pr, day, u){ const k = lateDay(pr); return k && u.nc <= k && !u.moved ? {plan: k, nc: nextLesson(pr.subject, k), bu: true} : u; }
 function lsdlWork(day, skip, sj0){
   const sj = sj0 || 'LS&ĐL', out = [];
   S.progress.filter(p => p.subject===sj && p.lesson && (sj!=='Toán' || p.date >= NOPART_FROM) && p.date <= day && p.date >= addDays(day,-10)).forEach(pr => {
-    const {plan, nc, moved} = day >= UNIT_PLAN_FROM ? unitOf(pr, day) : lsdlPlanDay(pr.date); if ((nc <= day && !(moved && day === plan)) || day < plan) return;
+    const {plan, nc, moved, bu} = lateUnit(pr, day, day >= UNIT_PLAN_FROM ? unitOf(pr, day) : lsdlPlanDay(pr.date)); const tiep = bu && S.progress.some(q => q !== pr && q.subject===sj && q.date > pr.date && q.date <= day && String(q.lesson)===String(pr.lesson)); if ((nc <= day && !(moved && day === plan)) || day < plan) return;
     const part = partOf(sj, pr.lesson), multi = !!pr.virtualOf;
     if (multi && day < UNIT_PLAN_FROM && S.progress.some(q => q.virtualOf===pr.virtualOf && q._ord > pr._ord && partOf(sj, q.lesson)===part)) return;
     (booksOf(sj).length ? booksOf(sj) : ['SBT']).forEach(book => {
       const src = book==='SGK' ? 'G' : 'S';
-      if (skip.has(autoKey(sj, nc, src)) || S.tasks.some(t => t.subject===sj && t.source===src && t.due===nc && (!multi || day < UNIT_PLAN_FROM || String(t.lessonNo)===String(pr.lesson)))) return;
-      const txt = multi && day >= UNIT_PLAN_FROM ? sbtPlan1(sj, pr.date, book, part, pr) : sbtPlan(sj, pr.date, book, part); if (txt === false) return;
-      out.push({id:'v:'+sj+':'+nc+':'+book+(multi && day >= UNIT_PLAN_FROM ? ':'+pr.lesson : ''), virtual:true, book, part, lessonNo:pr.lesson, subject:sj, source:src, due:nc, assigned:pr.date, planDay:plan, prio:'P2', status:'todo', note:'',
+      if (skip.has(autoKey(sj, nc, src)) || S.tasks.some(t => t.subject===sj && t.source===src && t.due===nc && ((!multi && !bu && !S.progress.some(q => q.subject===sj && lateDay(q))) || day < UNIT_PLAN_FROM || (S.progress.some(q => q.subject===sj && lateDay(q)) && t.fromV ? t.fromV === 'v:'+sj+':'+nc+':'+book+((multi || bu) ? ':'+pr.lesson : '') : String(t.lessonNo)===String(pr.lesson))))) return;
+      if (tiep && book==='SGK') return;   // hom sau hoc tiep cung bai: SGK theo ngay sau, SBT cua phan nhap bu van giao
+      const txt = (multi || bu) && day >= UNIT_PLAN_FROM ? sbtPlan1(sj, pr.date, book, part, pr) : sbtPlan(sj, pr.date, book, part); if (txt === false) return;
+      out.push({id:'v:'+sj+':'+nc+':'+book+((multi || bu) && day >= UNIT_PLAN_FROM ? ':'+pr.lesson : ''), virtual:true, book, part, lessonNo:pr.lesson, subject:sj, source:src, due:nc, assigned:pr.date, planDay:plan, prio:'P2', status:'todo', note:'',
         content:(txt || `${partName(part)||sj} – bài học sáng ${fmt(pr.date)} (xem vở ghi): ôn bài, làm bài tập ${book}`) + (day > plan ? ` (chưa làm từ chiều ${fmt(plan)})` : '')});
     });
   });
