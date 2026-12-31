@@ -603,7 +603,7 @@ const catId = (sj, book) => SLUG[sj] + '-' + book.toLowerCase();
 // GDĐP o lop 6A14 thuc te hoc theo sach Hoat dong trai nghiem (ba 7/10)
 const CAT_ALIAS = {};   // ba 13/10: SHCĐ moi la HĐTN-HN (dung sach HĐTN); GDĐP khong theo doi
 // Sach khong dung (ba 11/10): Cong nghe khong dung SBT
-const NO_BOOKS = new Set(['GDCD|SBT']);
+const NO_BOOKS = new Set(['Công nghệ|SBT', 'GDCD|SBT']);
 // Mon chi on – hoc thuoc (ba 12/10): khong giao bai tap SGK; neu da co the hoc thuoc thi de muc HOC THUOC lo
 const REVIEW_ONLY = new Set(['GDCD']);
 const catOf = (sj, book) => { sj = CAT_ALIAS[sj] || sj; if (NO_BOOKS.has(sj+'|'+book)) return null; return catOf0(sj, book); };
@@ -860,7 +860,6 @@ function defaultSBT0(day, ignoreStored){
       const bks = booksOf(sj);
       (bks.length ? bks : ['SBT']).forEach(book => {
         if (book==='SGK' && coSoan(sj, (lastProgress(sj, pl).pr || {}).lesson, pl)) return;
-        if (book==='SBT' && sj==='Công nghệ' && (pl < SOAN_MON_FROM || (lastProgress(sj, pl).pr || {date: ''}).date < SOAN_MON_FROM)) return;
         if (van && book==='SGK' && (sj==='Văn' || anhSoan((lastProgress(sj, pl).pr || {}).lesson))) return;   // ba 28/12: thay bang bai soan
         if (sj==='Tiếng Anh' && book==='SBT' && due >= ANH_FROM && pl < ANH_FROM) return;   // SBT Anh giao tu buoi hoc 29/12
         const src = book==='SGK' ? 'G' : 'S';
@@ -941,7 +940,7 @@ function skippedWork0(){
       seen.add(no);
       leftoverWork(sj, no, part, prs, next, made).forEach(x => { if (!out.some(y => y.key===x.key)) out.push(x); });   // bai co danh sach cau: phan con lai theo lich giao
       BOOKS.forEach(book => {
-        const cat = catOf(sj, book), L = cat && findLesson(cat, no); if (!L || (L.ex||[]).length || (book==='SGK' && coSoan(sj, no, pr.date)) || (book==='SBT' && sj==='Công nghệ' && pr.date < SOAN_MON_FROM)) return;
+        const cat = catOf(sj, book), L = cat && findLesson(cat, no); if (!L || (L.ex||[]).length || (book==='SGK' && coSoan(sj, no, pr.date))) return;
         const src = book==='SGK' ? 'G' : 'S', key = sj+'|'+book+'|'+L.no, label = lessonLabel(L);
         if (made[key]) return;
         if (S.tasks.some(t => t.subject===sj && t.source===src && (String(t.lessonNo)===String(L.no) || String(t.content||'').startsWith(label)) && isExTask(t))) return;
@@ -960,7 +959,7 @@ function leftoverWork(sj, no, part, prs, next, made){
   for (let x = addDays(last.date,1); x < next.date; x = addDays(x,1)) if (sessOf(sj, x, part)) m++;   // buoi chua ghi tien do: app coi la hoc tiep bai nay
   BOOKS.forEach(book => {
     const cat = catOf(sj, book), L = cat && findLesson(cat, no); if (!L || !(L.ex||[]).length) return;
-    if (book==='SGK' && coSoan(sj, no, last.date) || (book==='SBT' && sj==='Công nghệ' && last.date < SOAN_MON_FROM)) return;
+    if (book==='SGK' && coSoan(sj, no, last.date)) return;
     const src = book==='SGK' ? 'G' : 'S', key = sj+'|'+book+'|'+L.no+'|rest', label = lessonLabel(L), n = +cat.perDay || (book==='SGK'?5:3);
     if (made[key]) return;
     const txt = S.tasks.filter(t => t.subject===sj && t.source===src && (String(t.lessonNo)===String(L.no) || String(t.content||'').startsWith(label))).map(t => String(t.content||'')).join(' ');
